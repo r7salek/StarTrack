@@ -24,7 +24,10 @@
   }],
   "outputRows": [{
     "output": "Synthetic output", "confirmation": "Synthetic confirmation",
-    "outputQuantity": 2, "output_description": "Synthetic output details"
+    "outputQuantity": 2, "output_description": "Synthetic output details",
+    "outputType": null, "title": null, "reference": null, "outputDate": null,
+    "link": null, "organisation": null, "status": null, "scope": null,
+    "amount": null, "currency": null
   }],
   "collaborationRows": [{
     "collaboration": "Synthetic collaboration", "collaborationName": "Synthetic Collaborator",
@@ -49,7 +52,10 @@
   "otrRows": [{
     "otrTeamMember": "Synthetic OTR member", "otrRole": "Synthetic role",
     "otrFunding": "Synthetic funding", "otrDate": "2026-01-02T03:04:05.123Z",
-    "otrOtherInfo": "Synthetic OTR notes"
+    "otrOtherInfo": "Synthetic OTR notes",
+    "involvementType": null, "roles": null, "roleOther": null, "fundingSource": null,
+    "fundingSourceOther": null, "fundingReference": null, "allocatedAmount": null,
+    "currency": null, "fte": null, "involvementStartDate": null, "involvementEndDate": null
   }],
   "fundingRows": [{
     "funding": ["Synthetic source"], "fundingOther": "Synthetic other source",

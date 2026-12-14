@@ -1,0 +1,37 @@
+<section class="knowledge-outputs">
+  <div class="outputs-heading">
+    <div><h2>Knowledge outputs</h2><p *ngIf="!readOnly">Add results as they become available. Each publication has its own title and reference.</p></div>
+    <button *ngIf="!readOnly" type="button" mat-flat-button color="primary" [disabled]="disabled" (click)="choosing = !choosing" [attr.aria-expanded]="choosing"><mat-icon>add</mat-icon> Add output</button>
+  </div>
+  <div class="output-picker" *ngIf="choosing && !readOnly">
+    <h3>Choose an output type</h3>
+    <div *ngFor="let category of groups"><h4>{{ category }}</h4><div class="output-choices"><ng-container *ngFor="let option of types"><button *ngIf="option.group === category" type="button" mat-stroked-button [disabled]="disabled" (click)="add(option.id)">{{ option.label }}</button></ng-container></div></div>
+  </div>
+  <div class="output-totals" *ngIf="totals.length" aria-label="Output totals">
+    <div *ngFor="let total of totals"><span>{{ total.label }}</span><strong *ngIf="total.count !== null">{{ total.count }}</strong><strong *ngIf="total.amount !== null">{{ money(total.amount) }}</strong></div>
+  </div>
+  <p class="empty" *ngIf="!totals.length">No knowledge outputs recorded yet.</p>
+  <ng-container *ngIf="!readOnly && rows">
+    <article class="output-card" *ngFor="let control of rows.controls; let i = index" [formGroup]="group(control)">
+      <div class="record-heading"><h3>{{ type(control.get('outputType')?.value)?.label || control.get('output')?.value || 'Historical output' }}</h3><button type="button" mat-button [disabled]="disabled" (click)="remove(i)" [attr.aria-label]="'Remove output entry ' + (i + 1)"><mat-icon>delete_outline</mat-icon> Remove</button></div>
+      <ng-container *ngIf="type(control.get('outputType')?.value) as definition; else legacy">
+        <p class="count-note" *ngIf="definition.unit === 'record'">This entry counts as one output.</p>
+        <div class="output-fields">
+          <label>{{ definition.title }} *<input formControlName="title" [readOnly]="disabled"><span class="error" *ngIf="control.get('title')?.touched && control.get('title')?.invalid">Enter a title or name.</span></label>
+          <label>Date<input type="date" formControlName="outputDate" [readOnly]="disabled"><span class="error" *ngIf="control.get('outputDate')?.invalid">Enter a valid date.</span></label>
+          <label>{{ definition.reference }}<input formControlName="reference" maxlength="255" [readOnly]="disabled"></label>
+          <label>Evidence link<input type="url" formControlName="link" placeholder="https://" [readOnly]="disabled"><span class="error" *ngIf="control.get('link')?.invalid">Enter an http or https link.</span></label>
+          <label *ngIf="definition.organisation">{{ definition.organisation }}<input formControlName="organisation" maxlength="255" [readOnly]="disabled"></label>
+          <label *ngIf="definition.statuses">Status *<select formControlName="status" [attr.disabled]="disabled ? '' : null"><option value="">Select status</option><option *ngFor="let status of definition.statuses">{{ status }}</option></select></label>
+          <label *ngIf="definition.scopes">Scope *<select formControlName="scope" [attr.disabled]="disabled ? '' : null"><option value="">Select scope</option><option *ngFor="let scope of definition.scopes">{{ scope }}</option></select></label>
+          <label *ngIf="definition.unit === 'count'">{{ definition.quantity }} *<input type="number" min="0" step="1" formControlName="outputQuantity" [readOnly]="disabled"><span class="error" *ngIf="control.get('outputQuantity')?.invalid">Enter a non-negative whole number.</span></label>
+          <label *ngIf="definition.amount">{{ definition.amount }}{{ definition.unit === 'money' ? ' *' : '' }}<input type="text" inputmode="decimal" formControlName="amount" [readOnly]="disabled"><span class="error" *ngIf="control.get('amount')?.invalid">Enter a non-negative GBP amount with at most two decimal places.</span></label>
+        </div>
+      </ng-container>
+      <ng-template #legacy><p class="count-note">Historical aggregate. Its recorded quantity is retained; individual details were not captured.</p><label>Recorded quantity<input type="number" min="0" step="1" formControlName="outputQuantity" [readOnly]="disabled"></label></ng-template>
+      <label class="notes">Notes or relevance to the project<textarea formControlName="output_description" rows="3" [readOnly]="disabled"></textarea></label>
+      <button *ngIf="control.get('outputType')?.value" type="button" mat-stroked-button [disabled]="disabled" (click)="add(control.get('outputType')?.value)"><mat-icon>add</mat-icon> Add another {{ type(control.get('outputType')?.value)?.label | lowercase }}</button>
+    </article>
+  </ng-container>
+  <ng-container *ngIf="readOnly"><article class="output-card" *ngFor="let record of visibleRecords"><h3>{{ type(record['outputType'])?.label || record['output'] }}</h3><h4 *ngIf="record['title']">{{ record['title'] }}</h4><dl><ng-container *ngIf="record['outputQuantity'] != null"><dt>Quantity</dt><dd>{{ record['outputQuantity'] }}</dd></ng-container><ng-container *ngIf="record['reference']"><dt>{{ type(record['outputType'])?.reference || 'Reference' }}</dt><dd>{{ record['reference'] }}</dd></ng-container><ng-container *ngIf="record['outputDate']"><dt>Date</dt><dd>{{ record['outputDate'] }}</dd></ng-container><ng-container *ngIf="record['organisation']"><dt>{{ type(record['outputType'])?.organisation || 'Organisation' }}</dt><dd>{{ record['organisation'] }}</dd></ng-container><ng-container *ngIf="record['status']"><dt>Status</dt><dd>{{ record['status'] }}</dd></ng-container><ng-container *ngIf="record['scope']"><dt>Scope</dt><dd>{{ record['scope'] }}</dd></ng-container><ng-container *ngIf="record['amount'] != null"><dt>Value</dt><dd>{{ money(record['amount']) }}</dd></ng-container><ng-container *ngIf="record['link']"><dt>Evidence link</dt><dd>{{ record['link'] }}</dd></ng-container></dl><p *ngIf="record['output_description']">{{ record['output_description'] }}</p><p *ngIf="!record['outputType']" class="count-note">Historical aggregate</p></article></ng-container>
+</section>

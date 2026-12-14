@@ -14,9 +14,15 @@ import html2canvas from 'html2canvas';
 import jspdf, { jsPDF } from 'jspdf';
 import { FormArray, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { NotificationService } from '../services/notification.service';
-import { newProject } from '../models/projectUpdate';
+import { newProject, GroupMemberRowsResponse } from '../models/projectUpdate';
 import { TokenStorageService } from '../core/login/_services/token-storage.service';
-import { CreateProjectService } from '../services/CreateProject.service';
+import { CreateProjectService, ProjectDraft } from '../services/CreateProject.service';
+import { hasFormatErrors, installProjectValidation, restorePosition, serializePosition } from '../services/project-field-validation';
+import { SCOPE_OPTIONS } from '../services/project-scope-options';
+import { PROJECT_FUNDERS, schemesFor } from '../services/project-funding-options';
+import { createKnowledgeOutputRow, meaningfulOutput, serializeKnowledgeOutputs } from '../services/knowledge-outputs';
+import { createOtrRow, meaningfulOtr, serializeOtrRows } from '../services/otr-involvement';
+import { Subject, switchMap, takeUntil } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { DateAdapter } from '@angular/material/core';
@@ -29,11 +35,20 @@ import { DraftSafetyService } from '../services/draft-safety.service';
   styleUrls: ['./CreateProject.component.scss'],
 })
 export class CreateProjectComponent implements OnInit, OnDestroy {
+  readonly scopeOptions = SCOPE_OPTIONS;
   @ViewChild('stepper') stepper?: MatStepper;
   @ViewChild('editorFields') editorFields?: ElementRef<HTMLElement>;
   isSaving = false;
   saveSucceeded = false;
   private unregisterDraft?: () => void;
+  private readonly destroyed = new Subject<void>();
+  validation!: ReturnType<typeof installProjectValidation>;
+  savedDraft?: Pick<ProjectDraft, 'id' | 'revision'>;
+  draftStatus = '';
+  draftLoadError = '';
+  private publishOperationId?: string;
+  private publishPayload = '';
+  private draftCreationId = crypto.randomUUID();
 
   get hasUnsavedChanges(): boolean {
     return !this.saveSucceeded && [this.form, this.form1, this.form2, this.form3, this.form4, this.form5]
@@ -48,7 +63,93 @@ export class CreateProjectComponent implements OnInit, OnDestroy {
     }
   }
 
-  ngOnDestroy(): void { this.unregisterDraft?.(); }
+  ngOnDestroy(): void {
+    this.unregisterDraft?.();
+    this.validation?.destroy();
+    this.destroyed.next();
+    this.destroyed.complete();
+  }
+
+  fundingSchemes(index: number): string[] {
+    const row = this.form5.get('fundingOverviewRows').at(index);
+    return schemesFor(row.get('fundingOverview').value || [], row.get('schemeOverview').value);
+  }
+
+  saveAsDraft(): void {
+    if (this.isSaving || this.draftLoadError) return;
+    const forms = [this.form, this.form5, this.form3, this.form1, this.form2, this.form4];
+    forms.forEach(form => form.markAllAsTouched());
+    this.validation.refresh();
+    if (!this.form.get('projectName').value?.trim() || forms.some(hasFormatErrors)) {
+      this.notificationService.error('Enter a project/product name and correct invalid values before saving a draft. Other required fields can wait.');
+      return;
+    }
+    this.combineData();
+    this.isSaving = true;
+    this.createProjectService.saveDraft(this.AddToProjectUpdate, this.savedDraft, this.draftCreationId)
+      .pipe(takeUntil(this.destroyed)).subscribe({
+        next: draft => {
+          this.savedDraft = { id: draft.id, revision: draft.revision };
+          this.publishOperationId = undefined;
+          forms.forEach(form => form.markAsPristine());
+          this.draftStatus = 'Draft saved. Only you can see it. Resume it from My drafts on the Projects page.';
+          this.isSaving = false;
+        },
+        error: (error: HttpErrorResponse) => {
+          this.isSaving = false;
+          this.notificationService.error(error.status === 409
+            ? 'This draft was changed in another tab. Your entries are still here; reload the saved draft before trying again.'
+            : 'The draft could not be saved. Your entries are still here.');
+        },
+      });
+  }
+
+  private loadSavedDraft(id: string): void {
+    this.isSaving = true;
+    this.createProjectService.getDraft(id).pipe(takeUntil(this.destroyed)).subscribe({
+      next: draft => {
+        const data = draft.data;
+        this.form.patchValue(data);
+        this.form1.patchValue(data);
+        this.form3.patchValue({ ...data, modality1: data.modalityOther, areaOfExpertise1: data.areaOfExpertiseOther });
+        this.restoreRows(this.form, 'groupMemberRows', data.groupMemberRows, () => this.initgroupMemberRows());
+        this.restoreRows(this.form1, 'collaborationRows', data.collaborationRows, () => this.initCollaborationRows());
+        this.restoreRows(this.form1, 'externalAdvisorRows', data.externalAdvisorsRows, () => this.initExternalAdvisorRows());
+        this.restoreRows(this.form1, 'subContractorsRows', data.subContractorsRows, () => this.initSubContractorsRows());
+        this.restoreRows(this.form1, 'ppiRows', data.ppiRows, () => this.initPPIRows());
+        this.restoreRows(this.form2, 'outputRows', data.outputRows, () => this.initOutputRows());
+        this.restoreRows(this.form4, 'otrRows', data.otrRows, () => this.initOtrRows());
+        this.restoreRows(this.form5, 'fundingOverviewRows', data.fundingOverviewRows, () => this.initFundingOverviewRows());
+        this.savedDraft = { id: draft.id, revision: draft.revision };
+        this.validation.refresh();
+        [this.form, this.form1, this.form2, this.form3, this.form4, this.form5].forEach(form => form.markAsPristine());
+        this.isSaving = false;
+        this.draftStatus = 'Saved draft loaded. Only you can see this record until you save the completed project.';
+      },
+      error: () => {
+        this.isSaving = false;
+        this.draftLoadError = 'This draft could not be loaded. It may have been published or may not belong to your account. Return to Projects and try again.';
+      },
+    });
+  }
+
+  private restoreRows(form: FormGroup, key: string, rows: object[], factory: () => FormGroup): void {
+    const array = form.get(key);
+    if (!(array instanceof FormArray)) throw new Error('Missing project row collection');
+    array.clear();
+    for (const value of rows) {
+      if (key === 'outputRows' && !meaningfulOutput(value as Record<string, unknown>)) continue;
+      if (key === 'otrRows' && !meaningfulOtr(value as Record<string, unknown>)) continue;
+      const row = key === 'outputRows' ? createKnowledgeOutputRow(value as Record<string, unknown>) :
+        key === 'otrRows' ? createOtrRow(value as Record<string, unknown>) : factory();
+      row.patchValue(value);
+      if (key === 'groupMemberRows') {
+        const position = restorePosition(row.get('positionPostDoc')?.value || '', ['PHD', 'POSTDOC']);
+        row.patchValue({ positionPostDoc: position.position, positionPostDocOther: position.other });
+      }
+      array.push(row);
+    }
+  }
 
   beginDraft(): void {
     this.saveSucceeded = false;
@@ -158,23 +259,9 @@ export class CreateProjectComponent implements OnInit, OnDestroy {
   /**
    * Constants for dropdown values in forms.
    */
-  public outputValue = [
-    'Academic journal publications',
-    'Other Publications',
-    'Number of Policy impacts',
-    'Patent(s) filed',
-    'Patent(s) granted',
-    'Licence(s)',
-    'Spinout (registered?)',
-    'Number of protypes / pilots developed',
-    'Number of new products, processes or techniques developed',
-    'Number of events to encourage or facilitate knowledge exchange and impact',
-    'Number of specific public engagement activities',
-    'Other (please specify)',
-  ];
   public collaborationValue = ['Academic', 'Industry', 'NHS', 'Other', 'None'];
   public confirmationValue = ['YES', 'NO'];
-  public positionValue = ['PHD', 'POSTDOC'];
+  public positionValue = ['PHD', 'POSTDOC', 'Other'];
   public collaborationLocationValue = [
     'Cambridge',
     'National',
@@ -273,7 +360,6 @@ export class CreateProjectComponent implements OnInit, OnDestroy {
       outputRows: this.fb.array([]), // Outputs array
       fundingRows: this.fb.array([this.initFundingRows()]), // Funding details array
     });
-    this.populateOutputRows(); // Populate the outputs form with default values
     // Define the project scope form
     this.form3 = this.fb.group({
       modality: '', // Project modality
@@ -286,51 +372,28 @@ export class CreateProjectComponent implements OnInit, OnDestroy {
     });
     // Define the OTR form
     this.form4 = this.fb.group({
-      otrRows: this.fb.array([this.initOtrRows()]), // Output Tracking Rows (OTR)
+      otrRows: this.fb.array([]),
     });
     // Define the funding overview form
     this.form5 = this.fb.group({
       fundingOverviewRows: this.fb.array([this.initFundingOverviewRows()]), // Funding overview rows
     });
     this.unregisterDraft = this.drafts?.register(this);
+    this.fundingValue = [...PROJECT_FUNDERS];
+    this.form2.get('fundingRows').clear();
+    this.validation = installProjectValidation({ main: this.form, primaryFunding: this.form5,
+      scope: this.form3, contacts: this.form1, outputs: this.form2, otr: this.form4 });
+    const draftId = this._router.parseUrl?.(this._router.url || '/createProject').queryParams['draft'];
+    if (typeof draftId === 'string') this.loadSavedDraft(draftId);
     // Trigger a manual change detection to ensure all form data is reflected in the UI
     this.cdr.detectChanges();
-  }
-  /**
-   * Populate the outputRows FormArray with default values from outputValue.
-   */
-  populateOutputRows() {
-    const outputArray = this.form2.get('outputRows') as FormArray; // Access the FormArray
-    this.outputValue.forEach((output, index) => {
-      // For each output value, add a form group with default values
-      outputArray.push(this.initOutputRowsWithDefault(output));
-    });
-  }
-
-  /**
-   * Initialize an output row with default values.
-   * @param output - The default value for the output field.
-   * @returns A FormGroup with default values for the output row.
-   */
-  initOutputRowsWithDefault(output: string) {
-    return this.fb.group({
-      output: [output, Validators.required], // Pre-fill the output field with the given value
-      confirmation: '', // Confirmation field
-      outputQuantity: '', // Quantity for the output
-      output_description: '', // Description of the output
-    });
   }
   /**
    * Initializes a blank output row.
    * @returns A FormGroup with empty values for all output fields.
    */
   initOutputRows() {
-    return this.fb.group({
-      output: [[], Validators.required], // Output field
-      confirmation: '', // Confirmation field
-      outputQuantity: '', // Quantity for the output
-      output_description: '', // Description of the output
-    });
+    return createKnowledgeOutputRow();
   }
   /**
    * Getter for accessing the outputRows FormArray.
@@ -355,6 +418,7 @@ export class CreateProjectComponent implements OnInit, OnDestroy {
       emailPostDoc: '', // Postdoc email
       departmentPostDoc: '', // Postdoc department
       positionPostDoc: '', // Postdoc position
+      positionPostDocOther: '',
       crsidPostDoc: '', // Postdoc Cambridge Research System ID
       otherInforPostDoc: '', // Additional information about the postdoc
     });
@@ -418,7 +482,7 @@ export class CreateProjectComponent implements OnInit, OnDestroy {
    */
   initCollaborationRows() {
     return this.fb.group({
-      collaboration: [[], Validators.required], // Type of collaboration
+      collaboration: ['', Validators.required], // Type of collaboration
       collaborationName: '', // Name of the collaborator
       collaborationEmail: '', // Email of the collaborator
       collaborationLocation: '', // Location of the collaboration
@@ -478,13 +542,7 @@ export class CreateProjectComponent implements OnInit, OnDestroy {
   //logic for OTR rows
 
   initOtrRows() {
-    return this.fb.group({
-      otrTeamMember: '',
-      otrRole: '',
-      otrFunding: '',
-      otrDate: '',
-      otrOtherInfo: '',
-    });
+    return createOtrRow();
   }
   get otrArr() {
     return this.form4.get('otrRows') as FormArray;
@@ -535,7 +593,7 @@ export class CreateProjectComponent implements OnInit, OnDestroy {
 
   initFundingOverviewRows() {
     return this.fb.group({
-      fundingOverview: '',
+      fundingOverview: [[]],
       fundingOverviewOther: '',
       fundingOverviewNIHR: '',
       fundingOverviewNIHROther: '',
@@ -671,6 +729,7 @@ export class CreateProjectComponent implements OnInit, OnDestroy {
     const formGroup = this.form5
       .get('fundingOverviewRows')
       .at(index) as FormGroup;
+    formGroup.patchValue({ schemeOverview: '', schemeOverviewOther: '' });
 
     if (value && !value.includes('UKRI-MRC')) {
       const fundingUKRIMRCControl = formGroup.get('fundingOverviewUKRIMRC');
@@ -816,7 +875,10 @@ export class CreateProjectComponent implements OnInit, OnDestroy {
       departmentPI: this.form.get('departmentPI').value,
       crsidPI: this.form.get('crsidPI').value,
       otherInforPI: this.otherInforPI,
-      groupMemberRows: this.form.value.groupMemberRows,
+      groupMemberRows: this.form.value.groupMemberRows.map((row: GroupMemberRowsResponse & { positionPostDocOther?: string }) => {
+        const { positionPostDocOther, ...rest } = row;
+        return { ...rest, positionPostDoc: serializePosition(row.positionPostDoc, positionPostDocOther || '') };
+      }),
     };
     // this.AddToProjectUpdate = defaultNewProject;
     if (this.form1.get('ttoContractOtherInfo').value !== '') {
@@ -849,15 +911,15 @@ export class CreateProjectComponent implements OnInit, OnDestroy {
     // Copy values from this.form3 to AddToProjectUpdate
     this.AddToProjectUpdate = {
       ...this.AddToProjectUpdate,
-      modality: this.form3.get('modality').value,
+      modality: this.form3.get('modality').value || [],
       modalityOther: this.modalityOther,
-      areaOfExpertise: this.form3.get('areaOfExpertise').value,
+      areaOfExpertise: this.form3.get('areaOfExpertise').value || [],
       areaOfExpertiseOther: this.areaOfExpertiseOther,
       readiness: this.form3.get('readiness').value,
       projectBackground: this.form3.get('projectBackground').value,
       briefDescription: this.form3.get('briefDescription').value,
-      outputRows: this.form2.value.outputRows,
-      otrRows: this.form4.value.otrRows,
+      outputRows: serializeKnowledgeOutputs(this.form2.value.outputRows),
+      otrRows: serializeOtrRows(this.form4.value.otrRows),
     };
     this.dataSource = this.form2.value.outputRows;
     this.groupMember = this.form.value.groupMemberRows;
@@ -1055,6 +1117,8 @@ export class CreateProjectComponent implements OnInit, OnDestroy {
    * Submit the project data to the server via CreateProjectService.
    */
   prepareSave(): boolean {
+    if (this.draftLoadError) return false;
+    this.validation?.refresh();
     const forms = [this.form, this.form5, this.form3, this.form1, this.form2, this.form4];
     forms.forEach(form => form.markAllAsTouched?.());
     const invalidStep = forms.findIndex(form => !form.valid);
@@ -1075,8 +1139,19 @@ export class CreateProjectComponent implements OnInit, OnDestroy {
     if (this.AddToProjectUpdate) {
       this.beginDraft();
       this.isSaving = true;
-      this.createProjectService
-        .createProject(this.AddToProjectUpdate)
+      const payload = JSON.stringify(this.AddToProjectUpdate);
+      if (payload !== this.publishPayload || !this.publishOperationId) {
+        this.publishOperationId = crypto.randomUUID();
+        this.publishPayload = payload;
+      }
+      const saved = this.savedDraft;
+      const request = saved
+        ? this.createProjectService.publishDraft(saved, this.AddToProjectUpdate, this.publishOperationId)
+        : this.createProjectService.saveDraft(this.AddToProjectUpdate, undefined, this.draftCreationId).pipe(switchMap(draft => {
+          this.savedDraft = { id: draft.id, revision: draft.revision };
+          return this.createProjectService.publishDraft(draft, this.AddToProjectUpdate, this.publishOperationId!);
+        }));
+      request.pipe(takeUntil(this.destroyed))
         .subscribe(
           (response: any) => {
             this.isSaving = false;
@@ -1117,6 +1192,10 @@ export class CreateProjectComponent implements OnInit, OnDestroy {
                 ':: Project is Submitted successfully'
               );
               this.saveSucceeded = true;
+              this.savedDraft = undefined;
+              this.draftCreationId = crypto.randomUUID();
+              this.publishOperationId = undefined;
+              this.publishPayload = '';
               // Update the overview step's completion input before advancing.
               this.cdr.detectChanges();
               this.stepper?.next();

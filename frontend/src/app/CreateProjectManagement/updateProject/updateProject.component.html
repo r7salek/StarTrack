@@ -14,7 +14,7 @@
     <mat-card-content>
       <mat-card appearance="outlined">
         <mat-stepper [linear]="true" #stepper (selectionChange)="onStepChanged($event.selectedIndex)">
-          <mat-step [stepControl]="createProjectService.form">
+          <mat-step [stepControl]="validation.stepControls[0]">
             <br />
             <mat-divider></mat-divider>
             <br />
@@ -24,18 +24,21 @@
               ></ng-template
             >
             <form stFocusInvalid [formGroup]="createProjectService.form" class="normal-form">
+              <div role="alert" *ngIf="validation.messages[0].length">
+                <p *ngFor="let message of validation.messages[0]">{{ message }}</p>
+              </div>
               <mat-grid-list cols="1" rowHeight="140px" rowWidth="150px">
                 <mat-grid-tile [style.width.px]="450">
                   <div class="controles-container">
                     <mat-form-field appearance="outline">
                       <mat-label style="font-size: 20px"
-                        >Project name</mat-label
+                        >Project/Product name</mat-label
                       >
                       <input
                         matInput
                         formControlName="projectName"
                         required
-                        placeholder="Project name"
+                        placeholder="Project/Product name"
                       />
                       <mat-hint style="font-size: 16px"
                         >Enter project name*<span
@@ -92,7 +95,8 @@
                         ></mat-hint
                       >
                       <mat-icon matSuffix>account_box</mat-icon>
-                    </mat-form-field>
+                    <mat-error *ngIf="createProjectService.form.get('firstNamePI')?.hasError('personalName')">Use letters, spaces, apostrophes or hyphens, without numbers.</mat-error>
+</mat-form-field>
                   </div>
                 </mat-grid-tile>
                 <mat-grid-tile [style.width.px]="450">
@@ -131,7 +135,8 @@
                         ></mat-hint
                       >
                       <mat-icon matSuffix>account_box</mat-icon>
-                    </mat-form-field>
+                    <mat-error *ngIf="createProjectService.form.get('lastNamePI')?.hasError('personalName')">Use letters, spaces, apostrophes or hyphens, without numbers.</mat-error>
+</mat-form-field>
                   </div>
                 </mat-grid-tile>
                 <mat-grid-tile [style.width.px]="450">
@@ -167,7 +172,8 @@
                         ></mat-hint
                       >
                       <mat-icon matSuffix>email</mat-icon>
-                    </mat-form-field>
+                    <mat-error *ngIf="createProjectService.form.get('emailPI')?.hasError('email')">Enter a valid email address.</mat-error>
+</mat-form-field>
                   </div>
                 </mat-grid-tile>
                 <mat-grid-tile [style.width.px]="450">
@@ -289,7 +295,8 @@
                             >Enter first name</mat-hint
                           >
                           <mat-icon matSuffix>account_box</mat-icon>
-                        </mat-form-field>
+                        <mat-error *ngIf="createProjectService.form.get('groupMemberRows')?.get(i.toString())?.get('firstNamePostDoc')?.hasError('personalName')">Use letters, spaces, apostrophes or hyphens, without numbers.</mat-error>
+</mat-form-field>
                       </div>
                     </mat-grid-tile>
                     <mat-grid-tile [style.width.px]="450">
@@ -309,7 +316,8 @@
                             >Enter last name</mat-hint
                           >
                           <mat-icon matSuffix>account_box</mat-icon>
-                        </mat-form-field>
+                        <mat-error *ngIf="createProjectService.form.get('groupMemberRows')?.get(i.toString())?.get('lastNamePostDoc')?.hasError('personalName')">Use letters, spaces, apostrophes or hyphens, without numbers.</mat-error>
+</mat-form-field>
                       </div>
                     </mat-grid-tile>
                     <mat-grid-tile [style.width.px]="450">
@@ -327,7 +335,8 @@
                             >Enter email</mat-hint
                           >
                           <mat-icon matSuffix>email</mat-icon>
-                        </mat-form-field>
+                        <mat-error *ngIf="createProjectService.form.get('groupMemberRows')?.get(i.toString())?.get('emailPostDoc')?.hasError('email')">Enter a valid email address.</mat-error>
+</mat-form-field>
                       </div>
                     </mat-grid-tile>
                     <mat-grid-tile [style.width.px]="450">
@@ -371,6 +380,12 @@
                         </mat-form-field>
                       </div>
                     </mat-grid-tile>
+        <mat-grid-tile *ngIf="createProjectService.groupMemberArr.at(i).get('positionPostDoc')?.value === 'Other'"><div class="controles-container">
+          <mat-form-field appearance="outline"><mat-label>Other position</mat-label>
+            <input matInput formControlName="positionPostDocOther" required>
+            <mat-error>Enter the position.</mat-error>
+          </mat-form-field>
+        </div></mat-grid-tile>
                     <mat-grid-tile [style.width.px]="450">
                       <div class="controles-container">
                         <mat-form-field appearance="outline">
@@ -455,7 +470,7 @@
               </div>
             </form>
           </mat-step>
-          <mat-step [stepControl]="createProjectService.form5">
+          <mat-step [stepControl]="validation.stepControls[1]">
             <br />
             <mat-divider></mat-divider>
             <br />
@@ -473,6 +488,9 @@
                 [formGroup]="createProjectService.form5"
                 class="normal-form"
               >
+              <div role="alert" *ngIf="validation.messages[1].length">
+                <p *ngFor="let message of validation.messages[1]">{{ message }}</p>
+              </div>
                 <h1>Primary funding information</h1>
                 <div formArrayName="fundingOverviewRows">
                   <div
@@ -558,6 +576,7 @@
                               matInput
                               id="fundingOverviewOther{{ i }}"
                               formControlName="fundingOverviewOther"
+                              required
                               placeholder="Other (please specify)"
                             />
                             <mat-hint style="font-size: 16px"
@@ -566,291 +585,31 @@
                           </mat-form-field>
                         </div>
                       </mat-grid-tile>
-                      <mat-grid-tile
-                        [style.width.px]="450"
-                        *ngIf="
-                          createProjectService.fundingOverviewArr.controls[
-                            i
-                          ].get('fundingOverview')?.value &&
-                          createProjectService.fundingOverviewArr.controls[i]
-                            .get('fundingOverview')
-                            ?.value.includes('NIHR')
-                        "
-                      >
-                        <div class="controles-container">
-                          <mat-form-field appearance="outline">
-                            <mat-label style="font-size: 20px"
-                              >Funder (NIHR)</mat-label
-                            >
-                            <mat-select
-                              id="fundingOverviewNIHR{{ i }}"
-                              formControlName="fundingOverviewNIHR"
-                              (selectionChange)="
-                                onSelectFundingGrantsFunderOverviewNIHR(
-                                  i,
-                                  $event.value
-                                )
-                              "
-                            >
-                              <mat-option
-                                *ngFor="let fundingNIHR of fundingNIHRValue"
-                                [value]="fundingNIHR"
-                                >{{ fundingNIHR }}</mat-option
-                              >
-                            </mat-select>
-                            <mat-hint style="font-size: 16px"
-                              >Select funder (NIHR)</mat-hint
-                            >
-                          </mat-form-field>
-                        </div>
-                      </mat-grid-tile>
-                      <mat-grid-tile
-                        [style.width.px]="450"
-                        *ngIf="
-                          createProjectService.fundingOverviewArr.controls[
-                            i
-                          ].get('fundingOverviewNIHR')?.value &&
-                          createProjectService.fundingOverviewArr.controls[i]
-                            .get('fundingOverviewNIHR')
-                            ?.value.includes('Other (please specify)')
-                        "
-                      >
-                        <div class="controles-container">
-                          <mat-form-field appearance="outline">
-                            <mat-label style="font-size: 20px"
-                              >NIHR other (please specify)</mat-label
-                            >
-                            <input
-                              matInput
-                              id="fundingOverviewNIHROther{{ i }}"
-                              formControlName="fundingOverviewNIHROther"
-                              placeholder="NIHR Other (please specify)"
-                            />
-                            <mat-hint style="font-size: 16px"
-                              >Enter other (please specify)</mat-hint
-                            >
-                          </mat-form-field>
-                        </div>
-                      </mat-grid-tile>
-                      <mat-grid-tile
-                        [style.width.px]="450"
-                        *ngIf="
-                          createProjectService.fundingOverviewArr.controls[
-                            i
-                          ].get('fundingOverview')?.value &&
-                          createProjectService.fundingOverviewArr.controls[i]
-                            .get('fundingOverview')
-                            ?.value.includes('UKRI-MRC')
-                        "
-                      >
-                        <div class="controles-container">
-                          <mat-form-field appearance="outline">
-                            <mat-label style="font-size: 20px"
-                              >Funder (UKRI-MRC)</mat-label
-                            >
-                            <mat-select
-                              id="fundingOverviewUKRIMRC{{ i }}"
-                              formControlName="fundingOverviewUKRIMRC"
-                              (selectionChange)="
-                                onSelectFundingGrantsFunderOverviewUKRIMRC(
-                                  i,
-                                  $event.value
-                                )
-                              "
-                            >
-                              <mat-option
-                                *ngFor="
-                                  let fundingUKRIMRC of fundingUKRIMRCValue
-                                "
-                                [value]="fundingUKRIMRC"
-                                >{{ fundingUKRIMRC }}</mat-option
-                              >
-                            </mat-select>
-                            <mat-hint style="font-size: 16px"
-                              >Select funder (UKRI-MRC)</mat-hint
-                            >
-                          </mat-form-field>
-                        </div>
-                      </mat-grid-tile>
-                      <mat-grid-tile
-                        [style.width.px]="450"
-                        *ngIf="
-                          createProjectService.fundingOverviewArr.controls[
-                            i
-                          ].get('fundingOverviewUKRIMRC')?.value &&
-                          createProjectService.fundingOverviewArr.controls[i]
-                            .get('fundingOverviewUKRIMRC')
-                            ?.value.includes('Other (please specify)')
-                        "
-                      >
-                        <div class="controles-container">
-                          <mat-form-field appearance="outline">
-                            <mat-label style="font-size: 20px"
-                              >(UKRI-MRC) other (please specify)</mat-label
-                            >
-                            <input
-                              matInput
-                              id="fundingOverviewUKRIMRCOther{{ i }}"
-                              formControlName="fundingOverviewUKRIMRCOther"
-                              placeholder="NIHR Other (please specify)"
-                            />
-                            <mat-hint style="font-size: 16px"
-                              >Enter Other (please specify)</mat-hint
-                            >
-                          </mat-form-field>
-                        </div>
-                      </mat-grid-tile>
-                      <mat-grid-tile
-                        [style.width.px]="450"
-                        *ngIf="
-                          createProjectService.fundingOverviewArr.controls[
-                            i
-                          ].get('fundingOverview')?.value &&
-                          createProjectService.fundingOverviewArr.controls[i]
-                            .get('fundingOverview')
-                            ?.value.includes('Wellcome Trust')
-                        "
-                      >
-                        <div class="controles-container">
-                          <mat-form-field appearance="outline">
-                            <mat-label style="font-size: 20px"
-                              >Funder (Wellcome Trust)</mat-label
-                            >
-                            <mat-select
-                              id="fundingOverviewWellcomeTrust{{ i }}"
-                              formControlName="fundingOverviewWellcomeTrust"
-                              (selectionChange)="
-                                onSelectFundingGrantsOverviewFunderWellcomeTrust(
-                                  i,
-                                  $event.value
-                                )
-                              "
-                            >
-                              <mat-option
-                                *ngFor="
-                                  let fundingWellcomeTrust of fundingWellcomeTrustValue
-                                "
-                                [value]="fundingWellcomeTrust"
-                                >{{ fundingWellcomeTrust }}</mat-option
-                              >
-                            </mat-select>
-                            <mat-hint style="font-size: 16px"
-                              >Select funder (Wellcome Trust)</mat-hint
-                            >
-                          </mat-form-field>
-                        </div>
-                      </mat-grid-tile>
-                      <mat-grid-tile
-                        [style.width.px]="450"
-                        *ngIf="
-                          createProjectService.fundingOverviewArr.controls[
-                            i
-                          ].get('fundingOverviewWellcomeTrust')?.value &&
-                          createProjectService.fundingOverviewArr.controls[i]
-                            .get('fundingOverviewWellcomeTrust')
-                            ?.value.includes('Other (please specify)')
-                        "
-                      >
-                        <div class="controles-container">
-                          <mat-form-field appearance="outline">
-                            <mat-label style="font-size: 20px"
-                              >Wellcome trust other (please specify)</mat-label
-                            >
-                            <input
-                              matInput
-                              id="fundingOverviewWellcomeTrustOther{{ i }}"
-                              formControlName="fundingOverviewWellcomeTrustOther"
-                              placeholder="NIHR Other (please specify)"
-                            />
-                            <mat-hint style="font-size: 16px"
-                              >Enter other (please specify)</mat-hint
-                            >
-                          </mat-form-field>
-                        </div>
-                      </mat-grid-tile>
+                      <mat-grid-tile><div class="controles-container">
+          <mat-form-field appearance="outline">
+            <mat-label>Scheme (based on Funder)</mat-label>
+            <mat-select formControlName="schemeOverview" required>
+              <mat-option *ngFor="let scheme of fundingSchemes(i)" [value]="scheme">{{ scheme }}</mat-option>
+            </mat-select>
+            <mat-error>Select a scheme.</mat-error>
+            <mat-hint *ngIf="legacyFundingDetails[i]?.length">Previously recorded: {{ legacyFundingDetails[i].join('; ') }}</mat-hint>
+          </mat-form-field>
+        </div></mat-grid-tile>
+        <mat-grid-tile *ngIf="createProjectService.fundingOverviewArr.at(i).get('schemeOverview')?.value === 'Other (please specify)'"><div class="controles-container">
+          <mat-form-field appearance="outline"><mat-label>Other scheme</mat-label>
+            <input matInput formControlName="schemeOverviewOther" required>
+            <mat-error>Enter the scheme.</mat-error>
+          </mat-form-field>
+        </div></mat-grid-tile>
+
+
+
+
+
                     </mat-grid-list>
                     <mat-grid-list cols="5" rowHeight="130px">
-                      <mat-grid-tile>
-                        <div class="controles-container">
-                          <mat-form-field appearance="outline">
-                            <mat-label style="font-size: 20px">
-                              Scheme</mat-label
-                            >
-                            <mat-select
-                              id="schemeOverview{{ i }}"
-                              formControlName="schemeOverview"
-                              required
-                              (selectionChange)="
-                                onSelectFundingOverviewGrantsScheme(
-                                  i,
-                                  $event.value
-                                )
-                              "
-                            >
-                              <mat-option
-                                *ngFor="let scheme of schemeValue"
-                                [value]="scheme"
-                                >{{ scheme }}</mat-option
-                              >
-                            </mat-select>
-                            <mat-error
-                              style="font-size: 16px"
-                              *ngIf="
-                                createProjectService.fundingOverviewArr.controls[
-                                  i
-                                ]
-                                  .get('schemeOverview')
-                                  ?.hasError('required')
-                              "
-                              >You must select scheme
-                            </mat-error>
-                            <mat-hint style="font-size: 16px"
-                              >Please select scheme*<span
-                                *ngIf="
-                                  createProjectService.fundingOverviewArr.controls[
-                                    i
-                                  ].get('schemeOverview')?.valid &&
-                                  !createProjectService.fundingOverviewArr.controls[
-                                    i
-                                  ]
-                                    .get('schemeOverview')
-                                    ?.hasError('required')
-                                "
-                                class="material-icons green-icon valid-hint"
-                                >check_circle</span
-                              ></mat-hint
-                            >
-                          </mat-form-field>
-                        </div>
-                      </mat-grid-tile>
-                      <mat-grid-tile
-                        [style.width.px]="450"
-                        *ngIf="
-                          createProjectService.fundingOverviewArr.controls[
-                            i
-                          ].get('schemeOverview')?.value &&
-                          createProjectService.fundingOverviewArr.controls[i]
-                            .get('schemeOverview')
-                            ?.value.includes('Other (please specify)')
-                        "
-                      >
-                        <div class="controles-container">
-                          <mat-form-field appearance="outline">
-                            <mat-label style="font-size: 20px"
-                              >Which scheme other (please specify)</mat-label
-                            >
-                            <input
-                              matInput
-                              id="schemeOverviewOther{{ i }}"
-                              formControlName="schemeOverviewOther"
-                              placeholder="Other (please specify)"
-                            />
-                            <mat-hint style="font-size: 16px"
-                              >Enter other (please specify)</mat-hint
-                            >
-                          </mat-form-field>
-                        </div>
-                      </mat-grid-tile>
+
+
                       <mat-grid-tile>
                         <div class="controles-container">
                           <mat-form-field appearance="outline">
@@ -870,7 +629,8 @@
                             <mat-hint style="font-size: 16px"
                               >Enter value
                             </mat-hint>
-                          </mat-form-field>
+                          <mat-error *ngIf="createProjectService.form5.get('fundingOverviewRows')?.get(i.toString())?.get('valueOverview')?.hasError('wholeNumber')">Enter a nonnegative whole number.</mat-error>
+</mat-form-field>
                         </div>
                       </mat-grid-tile>
                       <mat-grid-tile>
@@ -931,6 +691,7 @@
                             </mat-datepicker-toggle>
                             <mat-datepicker #picker2></mat-datepicker>
                           </mat-form-field>
+                          <p role="alert" *ngIf="createProjectService.fundingOverviewArr.at(i).hasError('dateOrder')">End date cannot precede start date.</p>
                         </div>
                       </mat-grid-tile>
                       <mat-grid-tile [style.width.px]="450">
@@ -979,7 +740,7 @@
                       <mat-grid-tile>
                         <div class="controles-container">
                           <mat-form-field appearance="outline">
-                            <mat-label style="font-size: 20px">Aims</mat-label>
+                            <mat-label style="font-size: 20px">Grant objectives</mat-label>
                             <textarea
                               class="custom-font-size-row"
                               matInput
@@ -1067,7 +828,7 @@
               </form>
             </mat-card>
           </mat-step>
-          <mat-step [stepControl]="createProjectService.form3">
+          <mat-step [stepControl]="validation.stepControls[2]">
             <br />
             <mat-divider></mat-divider>
             <br />
@@ -1077,6 +838,9 @@
               ></ng-template
             >
             <form stFocusInvalid [formGroup]="createProjectService.form3" class="normal-form">
+              <div role="alert" *ngIf="validation.messages[2].length">
+                <p *ngFor="let message of validation.messages[2]">{{ message }}</p>
+              </div>
               <mat-grid-list cols="5" rowHeight="400px" rowWidth="120px">
                 <mat-grid-tile [style.width.px]="450" class="align-top">
                   <div class="controles-container">
@@ -1088,34 +852,7 @@
                         (selectionChange)="onSelectModality($event.value)"
                         multiple
                       >
-                        <mat-option value="Cell therapy"
-                          >Cell therapy</mat-option
-                        >
-                        <mat-option value="Diagnostic">Diagnostic</mat-option>
-                        <mat-option
-                          value="Digital health technology for ultimate NHS use"
-                          >Digital health technology for ultimate NHS
-                          use</mat-option
-                        >
-                        <mat-option value="Drug repurposing"
-                          >Drug repurposing</mat-option
-                        >
-                        <mat-option value="Drug discovery"
-                          >Drug discovery</mat-option
-                        >
-                        <mat-option value="Gene therapy"
-                          >Gene therapy</mat-option
-                        >
-                        <mat-option value="Medical device"
-                          >Medical device</mat-option
-                        >
-                        <mat-option value="Prognostic">Prognostic</mat-option>
-                        <mat-option value="Research tool"
-                          >Research tool</mat-option
-                        >
-                        <mat-option value="Other (please specify)"
-                          >Other (please specify)</mat-option
-                        >
+                        <mat-option *ngFor="let option of scopeOptions.modality" [value]="option">{{ option }}</mat-option>
                       </mat-select>
                       <mat-error
                         style="font-size: 16px"
@@ -1189,59 +926,7 @@
                         "
                         multiple
                       >
-                        <mat-option value="Oncology">Oncology</mat-option>
-                        <mat-option value="Neurology">Neurology</mat-option>
-                        <mat-option value="Gastroenterology"
-                          >Gastroenterology</mat-option
-                        >
-                        <mat-option value="Family medicine"
-                          >Family medicine</mat-option
-                        >
-                        <mat-option value="Pediatrics">Pediatrics</mat-option>
-                        <mat-option value="Clinical neurophysiology"
-                          >Clinical neurophysiology</mat-option
-                        >
-                        <mat-option value="Hospice and palliative medicine"
-                          >Hospice and palliative medicine</mat-option
-                        >
-                        <mat-option value="Psychiatry">Psychiatry</mat-option>
-                        <mat-option value="Dermatology">Dermatology</mat-option>
-                        <mat-option value="Immunology">Immunology</mat-option>
-                        <mat-option value="Ophthalmology"
-                          >Ophthalmology</mat-option
-                        >
-                        <mat-option value="Anesthesiology"
-                          >Anesthesiology</mat-option
-                        >
-                        <mat-option value="Endocrinology and diabetes"
-                          >Endocrinology and diabetes</mat-option
-                        >
-                        <mat-option value="Internal medicine"
-                          >Internal medicine</mat-option
-                        >
-                        <mat-option value="General surgery"
-                          >General surgery</mat-option
-                        >
-                        <mat-option value="Emergency medicine"
-                          >Emergency medicine</mat-option
-                        >
-                        <mat-option value="Obstetrics and gynaecology"
-                          >Obstetrics and gynaecology</mat-option
-                        >
-                        <mat-option value="Pathology">Pathology</mat-option>
-                        <mat-option value="Clinical Genetics"
-                          >Clinical Genetics</mat-option
-                        >
-                        <mat-option value="Geriatrics">Geriatrics</mat-option>
-                        <mat-option value="Pain Medicine"
-                          >Pain Medicine</mat-option
-                        >
-                        <mat-option value="Cardiovascular disease"
-                          >Cardiovascular disease</mat-option
-                        >
-                        <mat-option value="Other (please specify)"
-                          >Other (please specify)</mat-option
-                        >
+                        <mat-option *ngFor="let option of scopeOptions.areaOfExpertise" [value]="option">{{ option }}</mat-option>
                       </mat-select>
                       <mat-error
                         style="font-size: 16px"
@@ -1340,7 +1025,7 @@
                   <div class="controles-container">
                     <mat-form-field appearance="outline">
                       <mat-label style="font-size: 20px"
-                        >Brief description
+                        >Brief description of what the project is trying to achieve
                       </mat-label>
                       <textarea
                         class="custom-font-size-row"
@@ -1420,7 +1105,7 @@
               </div>
             </form>
           </mat-step>
-          <mat-step [stepControl]="createProjectService.form1">
+          <mat-step [stepControl]="validation.stepControls[3]">
             <br />
             <mat-divider></mat-divider>
             <br />
@@ -1428,6 +1113,9 @@
               ><span style="font-size: 20px">Collaborators</span></ng-template
             >
             <form stFocusInvalid [formGroup]="createProjectService.form1" class="normal-form">
+              <div role="alert" *ngIf="validation.messages[3].length">
+                <p *ngFor="let message of validation.messages[3]">{{ message }}</p>
+              </div>
               <h1>Collaborator</h1>
               <div formArrayName="collaborationRows">
                 <div
@@ -1513,7 +1201,8 @@
                           <mat-hint style="font-size: 16px"
                             >Enter Collaborator Email</mat-hint
                           >
-                        </mat-form-field>
+                        <mat-error *ngIf="createProjectService.form1.get('collaborationRows')?.get(i.toString())?.get('collaborationEmail')?.hasError('email')">Enter a valid email address.</mat-error>
+</mat-form-field>
                       </div>
                     </mat-grid-tile>
                     <mat-grid-tile>
@@ -1612,7 +1301,8 @@
                       <mat-hint style="font-size: 16px"
                         >Enter Technology transfer office contact name</mat-hint
                       >
-                    </mat-form-field>
+                    <mat-error *ngIf="createProjectService.form1.get('ttoContractName')?.hasError('personalName')">Use letters, spaces, apostrophes or hyphens, without numbers.</mat-error>
+</mat-form-field>
                   </div>
                 </mat-grid-tile>
                 <mat-grid-tile [style.width.px]="450">
@@ -1632,7 +1322,8 @@
                         email</mat-hint
                       >
                       <mat-icon matSuffix>email</mat-icon>
-                    </mat-form-field>
+                    <mat-error *ngIf="createProjectService.form1.get('ttoContractEmail')?.hasError('email')">Enter a valid email address.</mat-error>
+</mat-form-field>
                   </div>
                 </mat-grid-tile>
                 <mat-grid-tile [style.width.px]="450">
@@ -1730,7 +1421,8 @@
                           <mat-hint style="font-size: 16px"
                             >Enter external advisor name</mat-hint
                           >
-                        </mat-form-field>
+                        <mat-error *ngIf="createProjectService.form1.get('externalAdvisorRows')?.get(i.toString())?.get('externalAdvisorsName')?.hasError('personalName')">Use letters, spaces, apostrophes or hyphens, without numbers.</mat-error>
+</mat-form-field>
                       </div>
                     </mat-grid-tile>
                     <mat-grid-tile>
@@ -1750,7 +1442,8 @@
                           <mat-hint style="font-size: 16px"
                             >Enter external advisor email</mat-hint
                           >
-                        </mat-form-field>
+                        <mat-error *ngIf="createProjectService.form1.get('externalAdvisorRows')?.get(i.toString())?.get('externalAdvisorsEmail')?.hasError('email')">Enter a valid email address.</mat-error>
+</mat-form-field>
                       </div>
                     </mat-grid-tile>
                     <mat-grid-tile>
@@ -1892,7 +1585,8 @@
                             >Enter subcontractors email</mat-hint
                           >
                           <mat-icon matSuffix>email</mat-icon>
-                        </mat-form-field>
+                        <mat-error *ngIf="createProjectService.form1.get('subContractorsRows')?.get(i.toString())?.get('subContractorsEmail')?.hasError('email')">Enter a valid email address.</mat-error>
+</mat-form-field>
                       </div>
                     </mat-grid-tile>
                     <mat-grid-tile [style.width.px]="450">
@@ -2120,634 +1814,18 @@
             </form>
           </mat-step>
 
-          <mat-step [stepControl]="createProjectService.form2">
+          <mat-step [stepControl]="validation.stepControls[4]">
             <br />
             <mat-divider></mat-divider>
             <br />
             <ng-template matStepLabel
-              ><span style="font-size: 20px">Output</span></ng-template
+              ><span style="font-size: 20px">Knowledge outputs</span></ng-template
             >
             <form stFocusInvalid [formGroup]="createProjectService.form2" class="normal-form">
-              <h1>Output</h1>
-              <div formArrayName="outputRows">
-                <div
-                  *ngFor="
-                    let outputRows of createProjectService.formArr.controls;
-                    let i = index
-                  "
-                  [formGroupName]="i"
-                >
-                  <mat-grid-list cols="4" rowHeight="120px">
-                    <mat-grid-tile>
-                      <div class="controles-container">
-                        <mat-form-field appearance="outline">
-                          <mat-label style="font-size: 20px">Output</mat-label>
-                          <input
-                            matInput
-                            [value]="
-                              createProjectService.formArr.controls[i].get(
-                                'output'
-                              )?.value
-                            "
-                            readonly
-                            style="font-size: 16px"
-                          />
-                        </mat-form-field>
-                      </div>
-                    </mat-grid-tile>
-                    <mat-grid-tile>
-                      <div class="controles-container">
-                        <mat-form-field appearance="outline">
-                          <mat-label style="font-size: 20px">
-                            Confirmation (required)</mat-label
-                          >
-                          <mat-select
-                            id="confirmation{{ i }}"
-                            formControlName="confirmation"
-                            required
-                          >
-                            <mat-option
-                              *ngFor="
-                                let confirmationValue of confirmationValue
-                              "
-                              [value]="confirmationValue"
-                              >{{ confirmationValue }}</mat-option
-                            >
-                          </mat-select>
-                          <mat-hint style="font-size: 16px"
-                            >Please select confirmation</mat-hint
-                          >
-                          <mat-error *ngIf="createProjectService.formArr.controls[i].get('confirmation')?.hasError('required')">Select a confirmation for this output.</mat-error>
-                        </mat-form-field>
-                      </div>
-                    </mat-grid-tile>
-                    <mat-grid-tile>
-                      <div class="controles-container">
-                        <mat-form-field appearance="outline">
-                          <mat-label style="font-size: 20px">
-                            Output quantity</mat-label
-                          >
-                          <input
-                            class="custom-font-size-row"
-                            type="number"
-                            id="outputQuantity{{ i }}"
-                            formControlName="outputQuantity"
-                            matInput
-                            placeholder="Output quantity"
-                          />
-                          <mat-hint style="font-size: 16px"
-                            >Enter output quantity</mat-hint
-                          >
-                        </mat-form-field>
-                      </div>
-                    </mat-grid-tile>
-                    <mat-grid-tile>
-                      <div class="controles-container">
-                        <mat-form-field appearance="outline">
-                          <mat-label style="font-size: 20px">
-                            Output description</mat-label
-                          >
-                          <input
-                            class="custom-font-size-row"
-                            matInput
-                            id="output_description{{ i }}"
-                            formControlName="output_description"
-                            matInput
-                            placeholder="Output description"
-                          />
-                          <mat-hint style="font-size: 16px"
-                            >Enter output description</mat-hint
-                          >
-                        </mat-form-field>
-                      </div>
-                    </mat-grid-tile>
-                  </mat-grid-list>
-                  <br />
-                  <mat-divider></mat-divider><br />
-                </div>
+              <div role="alert" *ngIf="validation.messages[4].length">
+                <p *ngFor="let message of validation.messages[4]">{{ message }}</p>
               </div>
-              <h1>Acquired funding</h1>
-              <div formArrayName="fundingRows">
-                <div
-                  *ngFor="
-                    let fundingRows of createProjectService.fundingArr.controls;
-                    let i = index
-                  "
-                  [formGroupName]="i"
-                >
-                  <mat-grid-list cols="5" rowHeight="130px">
-                    <mat-grid-tile>
-                      <div class="controles-container">
-                        <mat-form-field appearance="outline">
-                          <mat-label style="font-size: 20px"> Funder</mat-label>
-                          <mat-select
-                            id="funding{{ i }}"
-                            formControlName="funding"
-                            required
-                            multiple
-                            (selectionChange)="
-                              onSelectFundingGrantsFunder(i, $event.value)
-                            "
-                          >
-                            <mat-option
-                              *ngFor="let funding of fundingValue"
-                              [value]="funding"
-                              >{{ funding }}</mat-option
-                            >
-                          </mat-select>
-                          <mat-error
-                            style="font-size: 16px"
-                            *ngIf="
-                              createProjectService.fundingArr.controls[i]
-                                .get('funding')
-                                ?.hasError('required')
-                            "
-                            >You must select funding
-                          </mat-error>
-                          <mat-hint style="font-size: 16px"
-                            >Please select funding<span
-                              *ngIf="
-                                createProjectService.fundingArr.controls[i].get(
-                                  'funding'
-                                )?.valid &&
-                                !createProjectService.fundingArr.controls[i]
-                                  .get('funding')
-                                  ?.hasError('required')
-                              "
-                              class="material-icons green-icon valid-hint"
-                              >check_circle</span
-                            ></mat-hint
-                          >
-                        </mat-form-field>
-                      </div>
-                    </mat-grid-tile>
-                    <mat-grid-tile
-                      [style.width.px]="450"
-                      *ngIf="
-                        createProjectService.fundingArr.controls[i].get(
-                          'funding'
-                        )?.value &&
-                        createProjectService.fundingArr.controls[i]
-                          .get('funding')
-                          ?.value.includes('Other (please specify)')
-                      "
-                    >
-                      <div class="controles-container">
-                        <mat-form-field appearance="outline">
-                          <mat-label style="font-size: 20px"
-                            >Which funder other (please specify)</mat-label
-                          >
-                          <input
-                            matInput
-                            id="fundingOther{{ i }}"
-                            formControlName="fundingOther"
-                            placeholder="Other (please specify)"
-                          />
-                          <mat-hint style="font-size: 16px"
-                            >Enter other (please specify)</mat-hint
-                          >
-                        </mat-form-field>
-                      </div>
-                    </mat-grid-tile>
-                    <mat-grid-tile
-                      [style.width.px]="450"
-                      *ngIf="
-                        createProjectService.fundingArr.controls[i].get(
-                          'funding'
-                        )?.value &&
-                        createProjectService.fundingArr.controls[i]
-                          .get('funding')
-                          ?.value.includes('NIHR')
-                      "
-                    >
-                      <div class="controles-container">
-                        <mat-form-field appearance="outline">
-                          <mat-label style="font-size: 20px"
-                            >Funder (NIHR)</mat-label
-                          >
-                          <mat-select
-                            id="fundingNIHR{{ i }}"
-                            formControlName="fundingNIHR"
-                            (selectionChange)="
-                              onSelectFundingGrantsFunderNIHR(i, $event.value)
-                            "
-                          >
-                            <mat-option
-                              *ngFor="let fundingNIHR of fundingNIHRValue"
-                              [value]="fundingNIHR"
-                              >{{ fundingNIHR }}</mat-option
-                            >
-                          </mat-select>
-                          <mat-hint style="font-size: 16px"
-                            >Select funder (NIHR)</mat-hint
-                          >
-                        </mat-form-field>
-                      </div>
-                    </mat-grid-tile>
-                    <mat-grid-tile
-                      [style.width.px]="450"
-                      *ngIf="
-                        createProjectService.fundingArr.controls[i].get(
-                          'fundingNIHR'
-                        )?.value &&
-                        createProjectService.fundingArr.controls[i]
-                          .get('fundingNIHR')
-                          ?.value.includes('Other (please specify)')
-                      "
-                    >
-                      <div class="controles-container">
-                        <mat-form-field appearance="outline">
-                          <mat-label style="font-size: 20px"
-                            >NIHR other (please specify)</mat-label
-                          >
-                          <input
-                            matInput
-                            id="fundingNIHROther{{ i }}"
-                            formControlName="fundingNIHROther"
-                            placeholder="NIHR Other (please specify)"
-                          />
-                          <mat-hint style="font-size: 16px"
-                            >Enter other (please specify)</mat-hint
-                          >
-                        </mat-form-field>
-                      </div>
-                    </mat-grid-tile>
-                    <mat-grid-tile
-                      [style.width.px]="450"
-                      *ngIf="
-                        createProjectService.fundingArr.controls[i].get(
-                          'funding'
-                        )?.value &&
-                        createProjectService.fundingArr.controls[i]
-                          .get('funding')
-                          ?.value.includes('UKRI-MRC')
-                      "
-                    >
-                      <div class="controles-container">
-                        <mat-form-field appearance="outline">
-                          <mat-label style="font-size: 20px"
-                            >Funder (UKRI-MRC)</mat-label
-                          >
-                          <mat-select
-                            id="fundingUKRIMRC{{ i }}"
-                            formControlName="fundingUKRIMRC"
-                            (selectionChange)="
-                              onSelectFundingGrantsFunderUKRIMRC(
-                                i,
-                                $event.value
-                              )
-                            "
-                          >
-                            <mat-option
-                              *ngFor="let fundingUKRIMRC of fundingUKRIMRCValue"
-                              [value]="fundingUKRIMRC"
-                              >{{ fundingUKRIMRC }}</mat-option
-                            >
-                          </mat-select>
-                          <mat-hint style="font-size: 16px"
-                            >Select funder (UKRI-MRC)</mat-hint
-                          >
-                        </mat-form-field>
-                      </div>
-                    </mat-grid-tile>
-                    <mat-grid-tile
-                      [style.width.px]="450"
-                      *ngIf="
-                        createProjectService.fundingArr.controls[i].get(
-                          'fundingUKRIMRC'
-                        )?.value &&
-                        createProjectService.fundingArr.controls[i]
-                          .get('fundingUKRIMRC')
-                          ?.value.includes('Other (please specify)')
-                      "
-                    >
-                      <div class="controles-container">
-                        <mat-form-field appearance="outline">
-                          <mat-label style="font-size: 20px"
-                            >(UKRI-MRC) other (please specify)</mat-label
-                          >
-                          <input
-                            matInput
-                            id="fundingUKRIMRCOther{{ i }}"
-                            formControlName="fundingUKRIMRCOther"
-                            placeholder="NIHR Other (please specify)"
-                          />
-                          <mat-hint style="font-size: 16px"
-                            >Enter Other (please specify)</mat-hint
-                          >
-                        </mat-form-field>
-                      </div>
-                    </mat-grid-tile>
-                    <mat-grid-tile
-                      [style.width.px]="450"
-                      *ngIf="
-                        createProjectService.fundingArr.controls[i].get(
-                          'funding'
-                        )?.value &&
-                        createProjectService.fundingArr.controls[i]
-                          .get('funding')
-                          ?.value.includes('Wellcome Trust')
-                      "
-                    >
-                      <div class="controles-container">
-                        <mat-form-field appearance="outline">
-                          <mat-label style="font-size: 20px"
-                            >Funder (Wellcome Trust)</mat-label
-                          >
-                          <mat-select
-                            id="fundingWellcomeTrust{{ i }}"
-                            formControlName="fundingWellcomeTrust"
-                            (selectionChange)="
-                              onSelectFundingGrantsFunderWellcomeTrust(
-                                i,
-                                $event.value
-                              )
-                            "
-                          >
-                            <mat-option
-                              *ngFor="
-                                let fundingWellcomeTrust of fundingWellcomeTrustValue
-                              "
-                              [value]="fundingWellcomeTrust"
-                              >{{ fundingWellcomeTrust }}</mat-option
-                            >
-                          </mat-select>
-                          <mat-hint style="font-size: 16px"
-                            >Select funder (Wellcome Trust)</mat-hint
-                          >
-                        </mat-form-field>
-                      </div>
-                    </mat-grid-tile>
-                    <mat-grid-tile
-                      [style.width.px]="450"
-                      *ngIf="
-                        createProjectService.fundingArr.controls[i].get(
-                          'fundingWellcomeTrust'
-                        )?.value &&
-                        createProjectService.fundingArr.controls[i]
-                          .get('fundingWellcomeTrust')
-                          ?.value.includes('Other (please specify)')
-                      "
-                    >
-                      <div class="controles-container">
-                        <mat-form-field appearance="outline">
-                          <mat-label style="font-size: 20px"
-                            >Wellcome trust other (please specify)</mat-label
-                          >
-                          <input
-                            matInput
-                            id="fundingWellcomeTrustOther{{ i }}"
-                            formControlName="fundingWellcomeTrustOther"
-                            placeholder="NIHR Other (please specify)"
-                          />
-                          <mat-hint style="font-size: 16px"
-                            >Enter other (please specify)</mat-hint
-                          >
-                        </mat-form-field>
-                      </div>
-                    </mat-grid-tile>
-                  </mat-grid-list>
-                  <mat-grid-list cols="5" rowHeight="130px">
-                    <mat-grid-tile>
-                      <div class="controles-container">
-                        <mat-form-field appearance="outline">
-                          <mat-label style="font-size: 20px"> Scheme</mat-label>
-                          <mat-select
-                            id="scheme{{ i }}"
-                            formControlName="scheme"
-                            required
-                            (selectionChange)="
-                              onSelectFundingschemeFunder(i, $event.value)
-                            "
-                          >
-                            <mat-option
-                              *ngFor="let scheme of schemeValue"
-                              [value]="scheme"
-                              >{{ scheme }}</mat-option
-                            >
-                          </mat-select>
-                          <mat-error
-                            style="font-size: 16px"
-                            *ngIf="
-                              createProjectService.fundingArr.controls[i]
-                                .get('scheme')
-                                ?.hasError('required')
-                            "
-                            >You must select scheme
-                          </mat-error>
-                          <mat-hint style="font-size: 16px"
-                            >Please select scheme*<span
-                              *ngIf="
-                                createProjectService.fundingArr.controls[i].get(
-                                  'scheme'
-                                )?.valid &&
-                                !createProjectService.fundingArr.controls[i]
-                                  .get('scheme')
-                                  ?.hasError('required')
-                              "
-                              class="material-icons green-icon valid-hint"
-                              >check_circle</span
-                            ></mat-hint
-                          >
-                        </mat-form-field>
-                      </div>
-                    </mat-grid-tile>
-                    <mat-grid-tile
-                      [style.width.px]="450"
-                      *ngIf="
-                        createProjectService.fundingArr.controls[i].get(
-                          'scheme'
-                        )?.value &&
-                        createProjectService.fundingArr.controls[i]
-                          .get('scheme')
-                          ?.value.includes('Other (please specify)')
-                      "
-                    >
-                      <div class="controles-container">
-                        <mat-form-field appearance="outline">
-                          <mat-label style="font-size: 20px"
-                            >Which scheme other (please specify)</mat-label
-                          >
-                          <input
-                            matInput
-                            id="schemeOther{{ i }}"
-                            formControlName="schemeOther"
-                            placeholder="Other (please specify)"
-                          />
-                          <mat-hint style="font-size: 16px"
-                            >Enter other (please specify)</mat-hint
-                          >
-                        </mat-form-field>
-                      </div>
-                    </mat-grid-tile>
-                    <mat-grid-tile>
-                      <div class="controles-container">
-                        <mat-form-field appearance="outline">
-                          <mat-label style="font-size: 20px"> Value</mat-label>
-                          <input
-                            class="custom-font-size-row"
-                            matInput
-                            id="value{{ i }}"
-                            formControlName="value"
-                            matInput
-                            type="number"
-                            placeholder="Enter External advisor Outcome"
-                          />
-                          <mat-hint style="font-size: 16px"
-                            >Enter value
-                          </mat-hint>
-                        </mat-form-field>
-                      </div>
-                    </mat-grid-tile>
-                    <mat-grid-tile>
-                      <div class="controles-container">
-                        <mat-form-field appearance="outline">
-                          <mat-label style="font-size: 20px">
-                            Funding start date</mat-label
-                          >
-                          <input
-                            class="custom-font-size-row"
-                            matInput
-                            id="fundingStartDate{{ i }}"
-                            readonly
-                            [matDatepicker]="picker1"
-                            formControlName="fundingStartDate"
-                            placeholder="Enter funding start date"
-                          />
-                          <mat-hint style="font-size: 16px"
-                            >DD/MM/YYYY</mat-hint
-                          >
-                          <mat-datepicker-toggle matIconSuffix [for]="picker1">
-                            <mat-icon matDatepickerToggleIcon
-                              >keyboard_arrow_down</mat-icon
-                            >
-                          </mat-datepicker-toggle>
-                          <mat-datepicker #picker1></mat-datepicker>
-                        </mat-form-field>
-                      </div>
-                    </mat-grid-tile>
-                    <mat-grid-tile>
-                      <div class="controles-container">
-                        <mat-form-field appearance="outline">
-                          <mat-label style="font-size: 20px">
-                            Funding end date</mat-label
-                          >
-                          <input
-                            class="custom-font-size-row"
-                            matInput
-                            id="fundingEndDate{{ i }}"
-                            readonly
-                            [matDatepicker]="picker2"
-                            formControlName="fundingEndDate"
-                            placeholder="Enter funding end date"
-                          />
-                          <mat-hint style="font-size: 16px"
-                            >DD/MM/YYYY</mat-hint
-                          >
-                          <mat-datepicker-toggle matIconSuffix [for]="picker2">
-                            <mat-icon matDatepickerToggleIcon
-                              >keyboard_arrow_down</mat-icon
-                            >
-                          </mat-datepicker-toggle>
-                          <mat-datepicker #picker2></mat-datepicker>
-                        </mat-form-field>
-                      </div>
-                    </mat-grid-tile>
-                    <mat-grid-tile [style.width.px]="450">
-                      <div class="controles-container">
-                        <mat-form-field appearance="outline">
-                          <mat-label style="font-size: 20px"
-                            >Funder award number</mat-label
-                          >
-                          <input
-                            matInput
-                            id="grantNumber{{ i }}"
-                            formControlName="grantNumber"
-                            matInput
-                            placeholder="Funder award number"
-                          />
-                          <mat-hint style="font-size: 16px"
-                            >Enter Funder Award number</mat-hint
-                          >
-                        </mat-form-field>
-                      </div>
-                    </mat-grid-tile>
-                  </mat-grid-list>
-                  <mat-grid-list cols="5" rowHeight="120px"> </mat-grid-list>
-                  <mat-grid-list cols="2" rowHeight="220px">
-                    <mat-grid-tile [style.width.px]="450">
-                      <div class="controles-container">
-                        <mat-form-field appearance="outline">
-                          <mat-label style="font-size: 20px"
-                            >Worktribe number</mat-label
-                          >
-                          <input
-                            matInput
-                            id="worktribeNumber{{ i }}"
-                            formControlName="worktribeNumber"
-                            matInput
-                            placeholder="worktribe Number"
-                          />
-
-                          <mat-hint style="font-size: 16px"
-                            >Enter worktribe Number</mat-hint
-                          >
-                        </mat-form-field>
-                      </div>
-                    </mat-grid-tile>
-                    <mat-grid-tile>
-                      <div class="controles-container">
-                        <mat-form-field appearance="outline">
-                          <mat-label style="font-size: 20px">Aims</mat-label>
-                          <textarea
-                            class="custom-font-size-row"
-                            matInput
-                            formControlName="aims"
-                            cdkTextareaAutosize
-                            #myInput6
-                            [maxlength]="maxChars3"
-                            #autosize="cdkTextareaAutosize"
-                            cdkAutosizeMinRows="1"
-                            cdkAutosizeMaxRows="5"
-                          ></textarea>
-                          <mat-hint class="custom-font-size-hint"
-                            >Enter text here...</mat-hint
-                          >
-                        </mat-form-field>
-                      </div>
-                    </mat-grid-tile>
-                  </mat-grid-list>
-                  <div class="container">
-                    <button
-                      class="float-left"
-                      mat-raised-button
-                      color="primary"
-                      aria-label="Add"
-                      (click)="createProjectService.addFunding()"
-                      matTooltip="Add"
-                    >
-                      <mat-icon>add box</mat-icon>Add Funding
-                    </button>
-                    &nbsp;
-                    <button
-                      class="float-left"
-                      mat-raised-button
-                      color="warn"
-                      aria-label="Remove/clear"
-                      *ngIf="
-                        createProjectService.fundingArr.controls.length > 1
-                      "
-                      (click)="createProjectService.deleteFunding(i)"
-                      matTooltip="Remove"
-                    >
-                      <mat-icon>remove_circle</mat-icon>Remove Funding
-                    </button>
-                  </div>
-                  <br />
-                  <mat-divider></mat-divider><br />
-                </div>
-              </div>
-              <br />
+              <st-knowledge-outputs [rows]="createProjectService.formArr" [disabled]="isSaving"></st-knowledge-outputs>
               <div class="example-button-row" fxFlexAlign="stretch">
                 <p>
                   <button
@@ -2773,7 +1851,7 @@
               </div>
             </form>
           </mat-step>
-          <mat-step [stepControl]="createProjectService.form4">
+          <mat-step [stepControl]="validation.stepControls[5]">
             <br />
             <mat-divider></mat-divider>
             <br />
@@ -2781,160 +1859,14 @@
               ><span style="font-size: 20px">OTR</span></ng-template
             >
             <mat-card>
-              <mat-toolbar color="primary" fxLayoutAlign="space-around center">
-                <span style="font-size: 24px">OTR team</span>
-              </mat-toolbar>
               <form stFocusInvalid
                 [formGroup]="createProjectService.form4"
                 class="normal-form"
               >
-                <h1>OTR Team Information</h1>
-                <div formArrayName="otrRows">
-                  <div
-                    *ngFor="
-                      let otrRows of createProjectService.otrArr.controls;
-                      let i = index
-                    "
-                    [formGroupName]="i"
-                  >
-                    <mat-grid-list cols="5" rowHeight="130px">
-                      <mat-grid-tile>
-                        <div class="controles-container">
-                          <mat-form-field appearance="outline">
-                            <mat-label style="font-size: 20px">
-                              OTR team member</mat-label
-                            >
-                            <input
-                              class="custom-font-size-row"
-                              matInput
-                              id="otrTeamMember{{ i }}"
-                              formControlName="otrTeamMember"
-                              matInput
-                              placeholder="Enter OTR team member"
-                            />
-                            <mat-hint style="font-size: 16px"
-                              >Enter OTR team member</mat-hint
-                            >
-                          </mat-form-field>
-                        </div>
-                      </mat-grid-tile>
-                      <mat-grid-tile>
-                        <div class="controles-container">
-                          <mat-form-field appearance="outline">
-                            <mat-label style="font-size: 20px">
-                              OTR team member role</mat-label
-                            >
-                            <input
-                              class="custom-font-size-row"
-                              matInput
-                              id="otrRole{{ i }}"
-                              formControlName="otrRole"
-                              matInput
-                              placeholder="Enter OTR team member role"
-                            />
-                            <mat-hint style="font-size: 16px"
-                              >Enter OTR team member role</mat-hint
-                            >
-                          </mat-form-field>
-                        </div>
-                      </mat-grid-tile>
-                      <mat-grid-tile>
-                        <div class="controles-container">
-                          <mat-form-field appearance="outline">
-                            <mat-label style="font-size: 20px">
-                              OTR funding</mat-label
-                            >
-                            <input
-                              class="custom-font-size-row"
-                              matInput
-                              id="otrFunding{{ i }}"
-                              formControlName="otrFunding"
-                              matInput
-                              placeholder="Enter OTR funding"
-                            />
-                            <mat-hint style="font-size: 16px"
-                              >Enter OTR funding</mat-hint
-                            >
-                          </mat-form-field>
-                        </div>
-                      </mat-grid-tile>
-                      <mat-grid-tile>
-                        <div class="controles-container">
-                          <mat-form-field appearance="outline">
-                            <mat-label style="font-size: 20px">
-                              OTR Date</mat-label
-                            >
-                            <input
-                              class="custom-font-size-row"
-                              matInput
-                              id="otrDate{{ i }}"
-                              readonly
-                              [matDatepicker]="picker"
-                              formControlName="otrDate"
-                              placeholder="OTR Date"
-                            />
-                            <mat-hint style="font-size: 16px"
-                              >DD/MM/YYYY</mat-hint
-                            >
-                            <mat-datepicker-toggle matIconSuffix [for]="picker">
-                              <mat-icon matDatepickerToggleIcon
-                                >keyboard_arrow_down</mat-icon
-                              >
-                            </mat-datepicker-toggle>
-                            <mat-datepicker #picker></mat-datepicker>
-                          </mat-form-field>
-                        </div>
-                      </mat-grid-tile>
-                      <mat-grid-tile>
-                        <div class="controles-container">
-                          <mat-form-field appearance="outline">
-                            <mat-label style="font-size: 20px">
-                              OTR other info</mat-label
-                            >
-                            <input
-                              class="custom-font-size-row"
-                              matInput
-                              id="otrOtherInfo{{ i }}"
-                              formControlName="otrOtherInfo"
-                              matInput
-                              placeholder="Enter OTR other info"
-                            />
-                            <mat-hint style="font-size: 16px"
-                              >Enter OTR other info</mat-hint
-                            >
-                          </mat-form-field>
-                        </div>
-                      </mat-grid-tile>
-                    </mat-grid-list>
-                    <div class="container">
-                      <button
-                        class="float-left"
-                        mat-raised-button
-                        color="primary"
-                        aria-label="Add"
-                        (click)="createProjectService.addOTR()"
-                        matTooltip="Add"
-                      >
-                        <mat-icon>add box</mat-icon>Add OTR Member
-                      </button>
-                      &nbsp;
-                      <button
-                        class="float-left"
-                        mat-raised-button
-                        color="warn"
-                        aria-label="Remove/clear"
-                        *ngIf="createProjectService.otrArr.controls.length > 1"
-                        (click)="createProjectService.deleteOTR(i)"
-                        matTooltip="Remove"
-                      >
-                        <mat-icon>remove_circle</mat-icon>Remove OTR Member
-                      </button>
-                    </div>
-                    <br />
-                    <mat-divider></mat-divider><br />
-                  </div>
-                </div>
-                <br />
+              <div role="alert" *ngIf="validation.messages[5].length">
+                <p *ngFor="let message of validation.messages[5]">{{ message }}</p>
+              </div>
+                <st-otr-involvement [rows]="createProjectService.otrArr" [disabled]="isSaving"></st-otr-involvement>
                 <div class="example-button-row" fxFlexAlign="stretch">
                   <p>
                     <button
@@ -2960,7 +1892,7 @@
                     <button
                       mat-raised-button
                       color="warn"
-                      (click)="createProjectService.form4.reset()"
+                      (click)="createProjectService.otrArr.clear()"
                       matTooltip="Cancel Update"
                     >
                       Reset
@@ -2987,7 +1919,7 @@
                   <div class="controles-container">
                     <div class="label-input-container">
                       <mat-label class="custom-label-header">
-                        Project name:
+                        Project/Product name:
                       </mat-label>
                       <input
                         type="text"
@@ -3229,7 +2161,7 @@
                   <div class="grid-field">
                     <label>End Date:</label>
                     <span>{{
-                      item.fundingEfundingOverviewEndDatendDate | date
+                      item.fundingOverviewEndDate | date
                     }}</span>
                   </div>
                   <div class="grid-field">
@@ -3590,35 +2522,9 @@
 
               <br /><br /><br />
               <mat-toolbar color="primary" fxLayoutAlign="space-around center">
-                <span style="font-size: 24px">Output</span>
+                <span style="font-size: 24px">Knowledge outputs</span>
               </mat-toolbar>
-              <h2>Output</h2>
-              <dx-data-grid
-                id="gridContainer"
-                [dataSource]="dataSource"
-                [showBorders]="true"
-                [remoteOperations]="true"
-                [showRowLines]="true"
-                [rowAlternationEnabled]="true"
-                [height]="calculateGridHeight(dataSource.length)"
-              >
-                <dxi-column dataField="output" dataType="string"> </dxi-column>
-                <dxi-column
-                  dataField="confirmation"
-                  dataType="string"
-                ></dxi-column>
-                <dxi-column
-                  dataField="outputQuantity"
-                  caption="Output quantity"
-                  dataType="string"
-                ></dxi-column>
-                <dxi-column
-                  dataField="output_description"
-                  caption="Output description"
-                  dataType="string"
-                >
-                </dxi-column>
-              </dx-data-grid>
+              <st-knowledge-outputs [records]="dataSource" [readOnly]="true"></st-knowledge-outputs>
               <mat-divider></mat-divider>
               <h2>Acquired funding</h2>
               <div class="grid-container">
@@ -3712,50 +2618,7 @@
               </div>
               <br />
               <mat-divider></mat-divider>
-              <mat-toolbar color="primary" fxLayoutAlign="space-around center">
-                <span style="font-size: 24px">OTR Team Member</span>
-              </mat-toolbar>
-              <dx-data-grid
-                id="gridContainer"
-                [dataSource]="otr"
-                [showBorders]="true"
-                [remoteOperations]="true"
-                [showRowLines]="true"
-                [rowAlternationEnabled]="true"
-                [height]="calculateGridHeight(otr.length)"
-              >
-                <dxi-column
-                  dataField="otrTeamMember"
-                  caption="OTR team member"
-                  dataType="string"
-                >
-                </dxi-column>
-                <dxi-column
-                  dataField="otrRole"
-                  caption="OTR team member role"
-                  dataType="string"
-                >
-                </dxi-column>
-                <dxi-column
-                  dataField="otrFunding"
-                  caption="OTR funding"
-                  dataType="string"
-                >
-                </dxi-column>
-                <dxi-column
-                  dataField="otrDate"
-                  caption="OTR date"
-                  dataType="date"
-                  [format]="{ type: 'custom', formatter: customDateFormatter }"
-                >
-                </dxi-column>
-                <dxi-column
-                  dataField="otrOtherInfo"
-                  caption="OTR other info"
-                  dataType="string"
-                >
-                </dxi-column>
-              </dx-data-grid>
+              <st-otr-involvement [records]="otr" [readOnly]="true"></st-otr-involvement>
             </div>
 
             <mat-divider></mat-divider><br />

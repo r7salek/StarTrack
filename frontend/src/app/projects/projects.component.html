@@ -1,37 +1,57 @@
 <section class="workspace" aria-labelledby="projects-title" [attr.aria-busy]="loading">
-  <header class="workspace-heading"><div><h1 id="projects-title">{{ showArchived ? 'Archived projects' : 'Projects' }}</h1><p>{{ showArchived ? 'Retained project records and history. Archived projects are read-only.' : 'Explore the shared research portfolio and its recorded progress.' }}</p></div><a class="st-button st-button-primary" routerLink="/createProject">Create project <span aria-hidden="true">+</span></a></header>
-  <button *ngIf="isAdmin" class="st-button st-button-secondary" [disabled]="loading" (click)="toggleArchived()">{{ showArchived ? 'Back to active projects' : 'View archived projects' }}</button>
+  <header class="workspace-heading"><div><h1 id="projects-title">{{ showArchived ? 'Archived projects' : 'Project portfolio' }}</h1><p>{{ showArchived ? 'Retained project records and history. Archived projects are read-only.' : 'Browse the shared portfolio of unarchived research projects.' }}</p></div><a class="st-button st-button-primary" routerLink="/createProject">Create project <span aria-hidden="true">+</span></a></header>
+  <button *ngIf="isAdmin" class="st-button st-button-secondary" [disabled]="loading" (click)="toggleArchived()">{{ showArchived ? 'Back to portfolio' : 'View archived projects' }}</button>
+  <section *ngIf="!showArchived" class="state-message" aria-labelledby="drafts-title">
+    <h2 id="drafts-title">My drafts</h2>
+    <p>Only you can see these records. Complete the required fields and save a project to share it.</p>
+    <p *ngIf="draftsLoading" role="status">Loading drafts...</p>
+    <div *ngIf="draftsError" role="alert">{{ draftsError }} <button class="st-button" (click)="loadDrafts()">Retry</button></div>
+    <p *ngIf="!draftsLoading && !draftsError && !privateDrafts.length">No saved drafts.</p>
+    <ul *ngIf="privateDrafts.length"><li *ngFor="let draft of privateDrafts">
+      <a routerLink="/createProject" [queryParams]="{ draft: draft.id }">{{ draft.projectName }}</a>
+      <span> · Draft · Saved {{ draft.updatedAt | date:'medium' }}</span>
+    </li></ul>
+  </section>
   <p *ngIf="loading" class="state-message" role="status">Loading projects…</p>
   <div *ngIf="!loading && error" class="state-message" role="alert"><p>{{ error }}</p><button class="st-button st-button-secondary" (click)="load()">Retry</button></div>
   <ng-container *ngIf="!loading && !error">
-    <div *ngIf="!projects.length && !showArchived" class="state-message"><h2>Create the first project</h2><p>There are no active projects in this workspace yet. Start with the project name and principal investigator; the form will guide you through the remaining sections.</p><a class="st-button st-button-primary" routerLink="/createProject">Create project</a></div>
-    <div *ngIf="!projects.length && showArchived" class="state-message"><h2>No archived projects</h2><p>Projects archived from the active list will remain available here with their history.</p></div>
+    <div *ngIf="!projects.length && !showArchived" class="state-message"><h2>No projects in the portfolio</h2><p>To add a project, start with its name and principal investigator.</p><a class="st-button st-button-primary" routerLink="/createProject">Create project</a></div>
+    <div *ngIf="!projects.length && showArchived" class="state-message"><h2>No archived projects</h2><p>Projects archived from the portfolio will remain available here with their history.</p></div>
     <ng-container *ngIf="projects.length">
       <div class="overview-tools">
         <div class="search"><label for="project-search">Find a project</label><input id="project-search" type="search" placeholder="Search project, PI or department" [(ngModel)]="query" (ngModelChange)="rebuild()"></div>
-        <button class="st-button st-button-secondary" (click)="clearFilters()" [disabled]="!query && !selectedStatus">Clear filters</button>
-      </div>
-      <section *ngIf="!showArchived" class="status-overview" aria-labelledby="status-title">
-        <div><h2 id="status-title">Projects by status</h2><p>Counts reflect your search.<br>Select a status to filter the list.</p></div>
-        <div class="status-bars">
-          <button *ngFor="let status of counts" class="status-bar" [class.selected]="selectedStatus === status.key" [attr.aria-pressed]="selectedStatus === status.key" [attr.aria-label]="status.label + ': ' + status.count + ' projects'" (click)="selectStatus(status.key)">
-            <span>{{ status.label }}</span><span class="bar-track" aria-hidden="true"><span [style.width.%]="status.count / maxCount * 100"></span></span><strong>{{ status.count }}</strong>
-          </button>
+        <div class="search" *ngFor="let field of scopeFields">
+          <label [for]="field.key + '-filter'">{{ field.label }}</label>
+          <select [id]="field.key + '-filter'" [(ngModel)]="scopeFilters[field.key]" (ngModelChange)="rebuild()">
+            <option [ngValue]="null">All</option>
+            <option *ngFor="let value of scopeOptions[field.key]" [ngValue]="value">{{ value || 'Not recorded' }}{{ field.key === 'readiness' ? '' : ' (' + (scopeCounts[field.key].get(value) ?? 0) + ')' }}</option>
+          </select>
         </div>
-      </section>
-      <div class="list-heading"><h2>Project list</h2><p role="status">{{ filtered.length }} of {{ projects.length }} {{ showArchived ? 'archived' : 'active' }} projects<span *ngIf="selectedStatus"> · Status filter applied</span></p></div>
-      <div *ngIf="!filtered.length" class="state-message"><h3>No matching projects</h3><p>Try another name, PI or department, or clear the filters.</p></div>
+        <div class="search">
+          <label for="recorded-status-filter">Recorded status</label>
+          <select id="recorded-status-filter" [(ngModel)]="selectedStatus" (ngModelChange)="rebuild()">
+            <option value="">All statuses</option>
+            <option *ngFor="let status of recordedStatuses" [value]="status.key">{{ status.label }}</option>
+          </select>
+        </div>
+        <button class="st-button st-button-secondary" (click)="clearFilters()" [disabled]="!hasFilters">Clear filters</button>
+      </div>
+      <div class="list-heading"><h2>Project list</h2><p role="status">{{ filtered.length }} of {{ projects.length }} {{ showArchived ? 'archived projects' : 'projects in the portfolio' }}</p></div>
+      <div *ngIf="!filtered.length" class="state-message"><h3>No matching projects</h3><p>Change the search or clear the filters to see more projects.</p></div>
       <ng-container *ngIf="filtered.length">
         <div class="project-table" tabindex="0" role="region" aria-label="Project list; scroll horizontally on smaller screens">
-          <table><caption class="visually-hidden">{{ showArchived ? 'Shared archived research projects' : 'Shared active research projects' }}</caption><thead><tr>
+          <table><caption class="visually-hidden">{{ showArchived ? 'Archived research projects' : 'Shared research project portfolio' }}</caption><thead><tr>
             <th scope="col" [attr.aria-sort]="ariaSort('projectName')"><button (click)="sort('projectName')">Project <span aria-hidden="true">↕</span></button></th>
             <th scope="col" [attr.aria-sort]="ariaSort('pi')"><button (click)="sort('pi')">Principal investigator <span aria-hidden="true">↕</span></button></th>
             <th scope="col" [attr.aria-sort]="ariaSort('departmentPI')"><button (click)="sort('departmentPI')">Department <span aria-hidden="true">↕</span></button></th>
-            <th scope="col" [attr.aria-sort]="ariaSort('status')"><button (click)="sort('status')">Status <span aria-hidden="true">↕</span></button></th>
+            <th scope="col" *ngFor="let field of scopeFields">{{ field.label }}</th>
+            <th scope="col" [attr.aria-sort]="ariaSort('status')"><button (click)="sort('status')">Recorded status <span aria-hidden="true">↕</span></button></th>
             <th scope="col">Actions</th>
           </tr></thead><tbody><tr *ngFor="let project of visibleProjects; trackBy: trackProject">
             <th scope="row"><button class="project-name" (click)="viewDetails(project)">{{ project.projectName || 'Untitled project' }}</button></th>
-            <td>{{ piName(project) || 'Not recorded' }}</td><td>{{ project.departmentPI || 'Not recorded' }}</td><td>{{ statusLabel(project) }}</td>
+            <td>{{ piName(project) || 'Not recorded' }}</td><td>{{ project.departmentPI || 'Not recorded' }}</td>
+            <td *ngFor="let field of scopeFields">{{ scopeValues(project, field.key).join(', ') || 'Not recorded' }}</td>
+            <td>{{ statusLabel(project) }}</td>
             <td class="row-actions"><button mat-button (click)="viewHistory(project)" [attr.aria-label]="'History of ' + project.projectName">History</button><ng-container *ngIf="isAdmin && !project.archived"><button mat-icon-button [matMenuTriggerFor]="actions" [attr.aria-label]="'Manage ' + project.projectName"><mat-icon>more_horiz</mat-icon></button><mat-menu #actions="matMenu"><button mat-menu-item (click)="edit(project)">Edit project</button><button mat-menu-item (click)="changeStatus(project)">Change status</button><button mat-menu-item [disabled]="archiving" (click)="archive(project)">Archive project</button></mat-menu></ng-container></td>
           </tr></tbody></table>
         </div>

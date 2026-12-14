@@ -19,6 +19,22 @@ import {
   FundOverviewRowsResponse,
 } from '../models/projectUpdate';
 import { environment } from '../../environments/environment';
+import { createKnowledgeOutputRow } from './knowledge-outputs';
+import { createOtrRow } from './otr-involvement';
+
+export interface ProjectDraftSummary {
+  id: string;
+  revision: number;
+  projectName: string;
+  updatedAt: string;
+}
+export interface ProjectDraft {
+  id: string;
+  revision: number;
+  schemaVersion: number;
+  updatedAt: string;
+  data: newProject;
+}
 
 @Injectable({
   providedIn: 'root',
@@ -26,6 +42,27 @@ import { environment } from '../../environments/environment';
 export class CreateProjectService {
   private apiServerUrl = environment.apiBaseUrl;
   constructor(private http: HttpClient) {}
+
+  public listDrafts(): Observable<ProjectDraftSummary[]> {
+    return this.http.get<ProjectDraftSummary[]>(`${this.apiServerUrl}/api/project-drafts`);
+  }
+
+  public getDraft(id: string): Observable<ProjectDraft> {
+    return this.http.get<ProjectDraft>(`${this.apiServerUrl}/api/project-drafts/${encodeURIComponent(id)}`);
+  }
+
+  public saveDraft(data: newProject, draft?: Pick<ProjectDraft, 'id' | 'revision'>,
+    creationId: string = crypto.randomUUID()): Observable<ProjectDraft> {
+    return draft ? this.http.put<ProjectDraft>(`${this.apiServerUrl}/api/project-drafts/${encodeURIComponent(draft.id)}`,
+      { expectedRevision: draft.revision, data }) : this.http.post<ProjectDraft>(`${this.apiServerUrl}/api/project-drafts`, data,
+        { headers: { 'Idempotency-Key': creationId } });
+  }
+
+  public publishDraft(draft: Pick<ProjectDraft, 'id' | 'revision'>, data: newProject,
+    operationId: string): Observable<{ projectId: string }> {
+    return this.http.post<{ projectId: string }>(`${this.apiServerUrl}/api/project-drafts/${encodeURIComponent(draft.id)}/publish`,
+      { expectedRevision: draft.revision, operationId, data });
+  }
 
   public createProject(data: newProject): Observable<newProjectResponse> {
     return this.http.post<newProjectResponse>(`${this.apiServerUrl}/api/projects`, data);
@@ -164,12 +201,7 @@ export class CreateProjectService {
     this.formArr.removeAt(index);
   }
   initOutputRows(): FormGroup {
-    return new FormGroup({
-      output: new FormControl('', Validators.required),
-      confirmation: new FormControl(''),
-      outputQuantity: new FormControl(''),
-      output_description: new FormControl(''),
-    });
+    return createKnowledgeOutputRow();
   }
   initgroupMemberRows() {
     return new FormGroup({
@@ -178,6 +210,7 @@ export class CreateProjectService {
       emailPostDoc: new FormControl(''),
       departmentPostDoc: new FormControl(''),
       positionPostDoc: new FormControl(''),
+      positionPostDocOther: new FormControl(''),
       crsidPostDoc: new FormControl(''),
       otherInforPostDoc: new FormControl(''),
     });
@@ -252,13 +285,7 @@ export class CreateProjectService {
   // add OTR logic
 
   initOtrRows(): FormGroup {
-    return new FormGroup({
-      otrTeamMember: new FormControl(''),
-      otrRole: new FormControl(''),
-      otrFunding: new FormControl(''),
-      otrDate: new FormControl(''),
-      otrOtherInfo: new FormControl(''),
-    });
+    return createOtrRow();
   }
   get otrArr() {
     return this.form4.get('otrRows') as FormArray;
@@ -332,7 +359,7 @@ export class CreateProjectService {
   // Add funding overview array data
   initFundingOverviewRows() {
     return new FormGroup({
-      fundingOverview: new FormControl(''),
+      fundingOverview: new FormControl<string[]>([]),
       fundingOverviewOther: new FormControl(''),
       fundingOverviewNIHR: new FormControl(''),
       fundingOverviewNIHROther: new FormControl(''),
@@ -427,7 +454,7 @@ export class CreateProjectService {
     ppiRows: new FormArray([this.initPPIRows()]),
   });
   form2: FormGroup = new FormGroup({
-    outputRows: new FormArray([this.initOutputRows()]),
+    outputRows: new FormArray([]),
     fundingRows: new FormArray([this.initFundingRows()]),
   });
   form3: FormGroup = new FormGroup({
@@ -441,7 +468,7 @@ export class CreateProjectService {
   });
   form4: FormGroup = new FormGroup({
     $key: new FormControl(null),
-    otrRows: new FormArray([this.initOtrRows()]),
+    otrRows: new FormArray([]),
   });
   form5: FormGroup = new FormGroup({
     fundingOverviewRows: new FormArray([this.initFundingOverviewRows()]),
@@ -491,7 +518,7 @@ export class CreateProjectService {
       briefDescription: '',
     });
     this.form4.setValue({
-      otrRows: [this.initOtrRows()],
+      otrRows: [],
     });
     this.form5.setValue({
       fundingOverviewRows: [this.initFundingOverviewRows()],

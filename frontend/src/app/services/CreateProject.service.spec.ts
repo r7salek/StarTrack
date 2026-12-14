@@ -16,6 +16,32 @@ describe('Project identity HTTP contracts', () => {
   });
   afterEach(() => http.verify());
 
+  it('reuses the creation key when retrying an unsaved draft', () => {
+    const data = { projectName: 'Incomplete project' } as any;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      service.saveDraft(data, undefined, root).subscribe();
+      const req = http.expectOne('/api/project-drafts');
+      expect(req.request.method).toBe('POST');
+      expect(req.request.headers.get('Idempotency-Key')).toBe(root);
+      expect(req.request.body).toEqual(data);
+      req.flush({ id: root, revision: 1, data });
+    }
+  });
+
+  it('updates and publishes a draft with revision and publication receipt keys', () => {
+    const draft = { id: root, revision: 2 };
+    const data = { projectName: 'Completed project' } as any;
+    service.saveDraft(data, draft).subscribe();
+    const update = http.expectOne(`/api/project-drafts/${root}`);
+    expect(update.request.method).toBe('PUT');
+    expect(update.request.body).toEqual({ expectedRevision: 2, data });
+    update.flush({ ...draft, revision: 3, data });
+    service.publishDraft({ ...draft, revision: 3 }, data, root).subscribe();
+    const publish = http.expectOne(`/api/project-drafts/${root}/publish`);
+    expect(publish.request.body).toEqual({ expectedRevision: 3, operationId: root, data });
+    publish.flush({ projectId: root });
+  });
+
   it('keeps development API requests on the browser origin', () => {
     expect(environment.apiBaseUrl).toBe('');
     expect(AppConstants.AUTH_API).toBe('/api/auth/');

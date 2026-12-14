@@ -1,7 +1,7 @@
 /**
  * OtrRows model class
  * Represents the database table 'otrRows' in the 'starTrack' schema.
- * This class is used to interact with the database and manage OTR (Off-The-Record) team member records.
+ * Records Office for Translational Research involvement in a project.
  */
 
 package com.star_track.star_track.starTrack.model;
@@ -18,7 +18,6 @@ import java.util.Set;
 @Entity               // Marks this class as a JPA entity
 @Getter               // Generates getter methods for all fields
 @Setter               // Generates setter methods for all fields
-@AllArgsConstructor   // Generates an all-arguments constructor
 @ToString             // Generates a toString() method
 @Table(name = "otrRows", catalog = "starTrack", schema = "startrack")
 /* Maps the class to the 'otrRows' table in the 'starTrack' catalog and 'startrack' schema */
@@ -48,6 +47,35 @@ public class OtrRows {
 
     @Column(name = "otrOtherInfo") // Maps to the 'otrOtherInfo' column in the database
     private String otrOtherInfo;
+
+    private String involvementType;
+    @Convert(converter = OtrRolesConverter.class)
+    @Column(columnDefinition = "TEXT")
+    private java.util.List<String> roles;
+    private String roleOther;
+    private String fundingSource;
+    private String fundingSourceOther;
+    private String fundingReference;
+    @Column(precision = 19, scale = 2)
+    @com.fasterxml.jackson.annotation.JsonFormat(shape = com.fasterxml.jackson.annotation.JsonFormat.Shape.STRING)
+    private java.math.BigDecimal allocatedAmount;
+    @Column(length = 3)
+    private String currency;
+    @Column(precision = 3, scale = 2)
+    @com.fasterxml.jackson.annotation.JsonFormat(shape = com.fasterxml.jackson.annotation.JsonFormat.Shape.STRING)
+    private java.math.BigDecimal fte;
+    @com.fasterxml.jackson.annotation.JsonFormat(pattern = "uuuu-MM-dd", lenient = com.fasterxml.jackson.annotation.OptBoolean.FALSE)
+    private java.time.LocalDate involvementStartDate;
+    @com.fasterxml.jackson.annotation.JsonFormat(pattern = "uuuu-MM-dd", lenient = com.fasterxml.jackson.annotation.OptBoolean.FALSE)
+    private java.time.LocalDate involvementEndDate;
+
+    public java.util.List<String> getRoles() {
+        return roles == null ? null : new java.util.ArrayList<>(roles);
+    }
+
+    public void setRoles(java.util.List<String> value) {
+        roles = value == null ? null : new java.util.ArrayList<>(value);
+    }
 
     @ManyToMany(
             fetch = FetchType.LAZY,  // Uses lazy loading for performance optimization

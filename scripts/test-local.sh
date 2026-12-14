@@ -170,6 +170,7 @@ sh -n "$project_root/scripts/init-local-env.sh" \
   "$project_root/scripts/test-local.sh"
 node --check "$project_root/scripts/smoke-local.mjs"
 node --check "$project_root/scripts/security-smoke-local.mjs"
+node --check "$project_root/scripts/draft-smoke-local.mjs"
 node --check "$project_root/scripts/test-database-local.mjs"
 node --test "$project_root/scripts/test-database-schema.mjs"
 node --test "$project_root/scripts/test-project-history-review.mjs"
@@ -238,6 +239,9 @@ fi
 STARTRACK_API_URL="http://127.0.0.1:$STARTRACK_BACKEND_PORT" \
   node "$project_root/scripts/security-smoke-local.mjs"
 
+STARTRACK_API_URL="http://127.0.0.1:$STARTRACK_BACKEND_PORT" \
+  node "$project_root/scripts/draft-smoke-local.mjs" before-restart "$verify_project" "$verify_root/draft-state.json"
+
 echo "Characterizing PostgreSQL and rehearsing migrations and recovery..."
 node "$project_root/scripts/test-postgres-baseline.mjs"
 STARTRACK_API_URL="http://127.0.0.1:$STARTRACK_BACKEND_PORT" \
@@ -246,7 +250,10 @@ STARTRACK_API_URL="http://127.0.0.1:$STARTRACK_BACKEND_PORT" \
 echo "Restarting the backend and proving persistence..."
 verify_compose restart backend
 wait_for_url "Restarted backend" "http://127.0.0.1:$STARTRACK_BACKEND_PORT/api/all"
-STARTRACK_API_URL="http://127.0.0.1:$STARTRACK_BACKEND_PORT" \
+STARTRACK_VERIFY_ONLY=true STARTRACK_API_URL="http://127.0.0.1:$STARTRACK_BACKEND_PORT" \
   node "$project_root/scripts/smoke-local.mjs"
+
+STARTRACK_API_URL="http://127.0.0.1:$STARTRACK_BACKEND_PORT" \
+  node "$project_root/scripts/draft-smoke-local.mjs" after-restart "$verify_project" "$verify_root/draft-state.json"
 
 verification_completed=true

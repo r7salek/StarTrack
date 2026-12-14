@@ -102,12 +102,23 @@ export interface newProject {
   otrRows: OTRRowsResponse[];
 }
 export interface OTRRowsResponse {
-  id: number;
+  id?: number;
   otrTeamMember: string;
   otrRole: string;
   otrFunding: string;
-  otrDate: Date;
+  otrDate: Date | string | null;
   otrOtherInfo: string;
+  involvementType?: string | null;
+  roles?: string[] | null;
+  roleOther?: string | null;
+  fundingSource?: string | null;
+  fundingSourceOther?: string | null;
+  fundingReference?: string | null;
+  allocatedAmount?: string | null;
+  currency?: string | null;
+  fte?: string | null;
+  involvementStartDate?: string | null;
+  involvementEndDate?: string | null;
 }
 export interface PPIRowsResponse {
   id: number;
@@ -135,11 +146,21 @@ export interface GroupMemberRowsResponse {
   otherInforPostDoc: string;
 }
 export interface OutputRowsResponse {
-  id: number;
+  id?: number;
   output: string;
   confirmation: string;
-  outputQuantity: number;
+  outputQuantity: number | null;
   output_description: string;
+  outputType?: string | null;
+  title?: string;
+  reference?: string;
+  outputDate?: string | null;
+  link?: string;
+  organisation?: string;
+  status?: string;
+  scope?: string;
+  amount?: string | null;
+  currency?: string;
 }
 export interface CollaborationRowsResponse {
   id: number;

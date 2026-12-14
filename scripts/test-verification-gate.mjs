@@ -184,7 +184,7 @@ test('CI ignores hostile project/env/cwd overrides and uses fresh synthetic cred
   assert.equal(productionBuild.args[productionBuild.args.indexOf('--network') + 1], 'none',
     'Production frontend build must run offline, without fetching remote assets');
   assert.equal(result.compose.filter((record) => record.args.includes('down')).length, 1);
-  assert.equal(result.records.filter((record) => record.tool === 'node' && !record.args.includes('--check') && !record.args.includes('--test')).length, 6);
+  assert.equal(result.records.filter((record) => record.tool === 'node' && !record.args.includes('--check') && !record.args.includes('--test')).length, 8);
 });
 
 test('full gate checks the frontend proxy with its browser origin and isolated credentials', () => {
@@ -248,8 +248,8 @@ for (const mode of ['local', '--ci']) {
     const checks = result.records.filter((record) => record.tool === 'node' &&
       !record.args.includes('--check') && !record.args.includes('--test'));
     assert.deepEqual(checks.map((record) => path.basename(record.args[0])), [
-      'smoke-local.mjs', 'security-smoke-local.mjs', 'test-postgres-baseline.mjs',
-      'test-database-local.mjs', 'smoke-local.mjs',
+      'smoke-local.mjs', 'security-smoke-local.mjs', 'draft-smoke-local.mjs', 'test-postgres-baseline.mjs',
+      'test-database-local.mjs', 'smoke-local.mjs', 'draft-smoke-local.mjs',
     ]);
     assert.ok(checks.every((record) => record.browserOrigin === undefined),
       'Backend-only does not inherit caller origins or execute frontend proxy requests');
@@ -257,6 +257,12 @@ for (const mode of ['local', '--ci']) {
     const smokeRuns = result.records.map((record, index) => ({ record, index }))
       .filter(({ record }) => record.tool === 'node' && path.basename(record.args[0]) === 'smoke-local.mjs');
     assert.ok(smokeRuns[0].index < restart && smokeRuns[1].index > restart);
+    const draftRuns = result.records.map((record, index) => ({ record, index }))
+      .filter(({ record }) => record.tool === 'node' && path.basename(record.args[0]) === 'draft-smoke-local.mjs');
+    assert.equal(draftRuns.length, 2);
+    assert.equal(draftRuns[0].record.args[1], 'before-restart');
+    assert.equal(draftRuns[1].record.args[1], 'after-restart');
+    assert.ok(draftRuns[0].index < restart && draftRuns[1].index > restart);
     const curls = result.records.filter((record) => record.tool === 'curl');
     assert.equal(curls.length, 2);
     assert.ok(curls.every((record) => record.args.at(-1).endsWith('/api/all')));

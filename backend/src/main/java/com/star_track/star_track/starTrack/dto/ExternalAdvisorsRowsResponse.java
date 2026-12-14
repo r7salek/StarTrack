@@ -23,6 +23,7 @@ public class ExternalAdvisorsRowsResponse {
     // Fields representing external advisor data
     private Long id; // Unique identifier for the external advisor row
 
+    @com.fasterxml.jackson.annotation.JsonFormat(lenient = com.fasterxml.jackson.annotation.OptBoolean.FALSE)
     private Date externalAdvisorsMeeting; // Date and time of the meeting with the external advisor
 
     private String externalAdvisorsOrganisation; // Organisation associated with the external advisor

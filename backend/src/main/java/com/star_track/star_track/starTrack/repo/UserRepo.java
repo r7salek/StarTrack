@@ -16,6 +16,10 @@ import java.util.Optional;
 
 public interface UserRepo extends JpaRepository<User, Long> {
 
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from User u where u.id = :id")
+    Optional<User> lockForDraftCreation(@org.springframework.data.repository.query.Param("id") Long id);
+
     /**
      * Retrieve all users with non-null email addresses.
      * Ensures that the result does not include users with null email fields.

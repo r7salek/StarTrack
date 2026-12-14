@@ -32,6 +32,7 @@ public class PpiRowsResponse {
      * Date and time of the PPI meeting.
      * Represents when the PPI discussion or interaction occurred.
      */
+    @com.fasterxml.jackson.annotation.JsonFormat(lenient = com.fasterxml.jackson.annotation.OptBoolean.FALSE)
     private Date ppiMeeting;
 
     /**

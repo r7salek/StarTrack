@@ -46,8 +46,10 @@ public class FundingOverviewRowsResponse {
 
     private Integer valueOverview; // Null means the funding amount is unknown
 
+    @com.fasterxml.jackson.annotation.JsonFormat(lenient = com.fasterxml.jackson.annotation.OptBoolean.FALSE)
     private Date fundingOverviewStartDate; // Start date of the funding period
 
+    @com.fasterxml.jackson.annotation.JsonFormat(lenient = com.fasterxml.jackson.annotation.OptBoolean.FALSE)
     private Date fundingOverviewEndDate; // End date of the funding period
 
     private String aimsOverview; // Description of the aims and objectives of the funding

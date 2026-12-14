@@ -8,6 +8,20 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { CreateProjectService } from '../../services/CreateProject.service';
 
 describe('UpdateProjectComponent', () => {
+  it('restores structured and historical OTR records into the shared edit form', () => {
+    const service = new CreateProjectService({} as any);
+    const component = new UpdateProjectComponent({} as any, {} as any, {} as any, service,
+      { getUser: () => ({ id: 1 }) } as any, { detectChanges: () => {} } as any,
+      { setLocale: () => {} } as any, {}, new FormBuilder());
+    component.initializeOtrRows([{ involvementType: 'personnel', otrTeamMember: 'Alex Smith', roles: ['project-manager', 'regulatory-adviser'], fundingSource: 'project-grant', allocatedAmount: '50000.10', currency: 'GBP', fte: '0.2', involvementStartDate: '2027-08-01', involvementEndDate: '2029-07-31' },
+      { otrTeamMember: 'Old Member', otrRole: 'Original duties', otrFunding: 'Historical funding', otrDate: '2026-01-02T03:04:05.123Z' }, {}]);
+    expect(service.otrArr.length).toBe(2);
+    expect(service.otrArr.at(0).get('roles')!.value).toEqual(['project-manager', 'regulatory-adviser']);
+    expect(service.otrArr.at(0).get('allocatedAmount')!.value).toBe('50000.10');
+    expect(service.otrArr.at(1).get('involvementType')!.value).toBeNull();
+    service.otrArr.at(0).get('involvementEndDate')!.setValue('2026-01-01');
+    expect(service.otrArr.at(0).hasError('dateOrder')).toBeTrue();
+  });
   it('creates with isolated collaborators', () => {
     const dateAdapter = jasmine.createSpyObj('DateAdapter', ['setLocale']);
     const component = new UpdateProjectComponent(
@@ -139,7 +153,7 @@ describe('Update project initialisation boundary', () => {
   }
 
   it('blocks save and form initialisation until all nine reads succeed', () => {
-    const { component, streams, append } = pendingEditor();
+    const { component, service, streams, append } = pendingEditor();
     const initialize = spyOn(component, 'initializeGroupMemberRows').and.callThrough();
     streams.slice(0, 8).forEach(stream => { stream.next([]); stream.complete(); });
     component.storeData();
@@ -152,6 +166,14 @@ describe('Update project initialisation boundary', () => {
     expect(component.loadError).toBe('');
     expect(component.hasUnsavedChanges).toBeFalse();
     expect(initialize).toHaveBeenCalledTimes(1);
+    component.storeData();
+    expect(append).not.toHaveBeenCalled();
+    service.form.patchValue({ projectName: 'Loaded project', firstNamePI: 'Synthetic', lastNamePI: 'Researcher',
+      emailPI: 'person@example.org', departmentPI: 'Research', crsidPI: 'test123' });
+    service.form3.patchValue({ modality: ['Diagnostic'], areaOfExpertise: ['Cancer'] });
+    (service.form1.get('collaborationRows') as FormArray).push(new FormBuilder().group({ collaboration: 'None' }));
+    (service.form5.get('fundingOverviewRows') as FormArray).push(new FormBuilder().group({
+      fundingOverview: [['UKRI']], schemeOverview: 'MRC Proof of Concept' }));
     component.storeData();
     expect(append).toHaveBeenCalledTimes(1);
     component.ngOnDestroy();

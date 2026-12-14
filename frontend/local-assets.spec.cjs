@@ -24,14 +24,14 @@ test('application fonts use bundled styles without remote font links', () => {
   assert.ok(styles.includes('node_modules/material-design-icons/iconfont/material-icons.css'));
 });
 
-test('each project editor step uses its own form validity', () => {
-  for (const [file, prefix] of [
-    ['CreateProject/CreateProject.component.html', ''],
-    ['CreateProjectManagement/updateProject/updateProject.component.html', 'createProjectService.'],
+test('each project editor step uses its own format validation gate', () => {
+  for (const file of [
+    'CreateProject/CreateProject.component.html',
+    'CreateProjectManagement/updateProject/updateProject.component.html',
   ]) {
     const template = readFileSync(path.join(__dirname, 'src/app', file), 'utf8');
     const controls = [...template.matchAll(/\[stepControl\]="([^"]+)"/g)].map(match => match[1]);
-    assert.deepEqual(controls, ['form', 'form5', 'form3', 'form1', 'form2', 'form4'].map(form => prefix + form));
+    assert.deepEqual(controls, Array.from({ length: 6 }, (_, i) => `validation.stepControls[${i}]`));
     assert.equal((template.match(/<form stFocusInvalid/g) || []).length, 6);
   }
 });

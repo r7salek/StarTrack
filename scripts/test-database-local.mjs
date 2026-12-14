@@ -452,6 +452,12 @@ try {
   backendPaused = true;
   const reference = schema('starTrack');
   assert.equal(value('starTrack', "SELECT count(*) FROM startrack.flyway_schema_history WHERE version='1' AND success;"), '1');
+  assert.equal(value('starTrack', "SELECT count(*) FROM startrack.flyway_schema_history WHERE version='4' AND success;"), '1');
+  assert.equal(value('starTrack', "SELECT count(*) FROM startrack.flyway_schema_history WHERE version='5' AND success;"), '1');
+  assert.equal(value('starTrack', "SELECT count(*) FROM startrack.flyway_schema_history WHERE version='6' AND success;"), '1');
+  assert.equal(value('starTrack', "SELECT data_type FROM information_schema.columns WHERE table_schema='startrack' AND table_name='otr_rows' AND column_name='involvement_start_date';"), 'date');
+  assert.equal(value('starTrack', "SELECT data_type FROM information_schema.columns WHERE table_schema='startrack' AND table_name='output_rows' AND column_name='output_date';"), 'date');
+  assert.equal(value('starTrack', "SELECT to_regclass('startrack.project_draft') IS NOT NULL;"), 't');
   flyway('starTrack', ['migrate']);
   flyway('starTrack', ['validate']);
   passed('fresh initialization, repeat migration and checksum validation');

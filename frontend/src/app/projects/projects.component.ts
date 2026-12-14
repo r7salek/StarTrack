@@ -4,23 +4,29 @@ import { Router } from '@angular/router';
 import { Subject, takeUntil } from 'rxjs';
 import { TokenStorageService } from '../core/login/_services/token-storage.service';
 import { newProjectResponse } from '../models/projectUpdate';
-import { CreateProjectService } from '../services/CreateProject.service';
+import { CreateProjectService, ProjectDraftSummary } from '../services/CreateProject.service';
 import { NotificationService } from '../services/notification.service';
 import { ProjectCreateDetailsComponent } from '../CreateProjectManagement/ProjectCreateDetails/ProjectCreateDetails.component';
 import { CreateProjectHistoryComponent } from '../CreateProjectManagement/CreateProjectHistory/CreateProjectHistory.component';
 import { UpdateProjectComponent } from '../CreateProjectManagement/updateProject/updateProject.component';
 import { UpdateProposalStatusComponent } from '../CreateProjectManagement/UpdateProposalStatus/UpdateProposalStatus.component';
-import { latestActiveProjects, latestProjectVersions, piName, PROJECT_STATUSES, ProjectSort, searchProjects, sortProjects, statusKey, statusLabel } from './project-overview';
+import { SCOPE_OPTIONS } from '../services/project-scope-options';
+import { latestActiveProjects, latestProjectVersions, piName, projectSelections, PROJECT_SCOPE_FIELDS, PROJECT_STATUSES, ProjectScopeField, ProjectSort, scopeFilterValues, scopeValues, searchProjects, sortProjects, statusKey, statusLabel } from './project-overview';
 
 @Component({
   selector: 'app-projects', templateUrl: './projects.component.html', styleUrls: ['./projects.component.scss'],
 })
 export class ProjectsComponent implements OnInit, OnDestroy {
   projects: newProjectResponse[] = [];
+  privateDrafts: ProjectDraftSummary[] = [];
+  draftsLoading = true;
+  draftsError = '';
   filtered: newProjectResponse[] = [];
-  counts: { key: string; label: string; count: number }[] = [];
   query = '';
   selectedStatus = '';
+  scopeFilters: Record<ProjectScopeField, string | null> = { modality: null, areaOfExpertise: null, readiness: null };
+  scopeOptions: Record<ProjectScopeField, string[]> = { modality: [], areaOfExpertise: [], readiness: [] };
+  readonly scopeCounts = { modality: new Map<string, number>(), areaOfExpertise: new Map<string, number>() };
   sortField: ProjectSort = 'projectName';
   ascending = true;
   page = 0;
@@ -33,6 +39,9 @@ export class ProjectsComponent implements OnInit, OnDestroy {
   private editDialog?: MatDialogRef<UpdateProjectComponent>;
   readonly piName = piName;
   readonly statusLabel = statusLabel;
+  readonly scopeFields = PROJECT_SCOPE_FIELDS;
+  readonly recordedStatuses = PROJECT_STATUSES;
+  readonly scopeValues = scopeValues;
 
   constructor(private service: CreateProjectService, private storage: TokenStorageService,
     private dialog: MatDialog, private notifications: NotificationService, private router: Router) {}
@@ -42,7 +51,9 @@ export class ProjectsComponent implements OnInit, OnDestroy {
   }
   get pages(): number { return Math.max(1, Math.ceil(this.filtered.length / this.pageSize)); }
   get visibleProjects(): newProjectResponse[] { return this.filtered.slice(this.page * this.pageSize, (this.page + 1) * this.pageSize); }
-  get maxCount(): number { return Math.max(1, ...this.counts.map(item => item.count)); }
+  get hasFilters(): boolean {
+    return !!(this.query || this.selectedStatus || this.scopeFields.some(field => this.scopeFilters[field.key] !== null));
+  }
 
   ngOnInit(): void {
     if (this.router.url?.split('?')[0] === '/CreateProjectManagement') {
@@ -50,6 +61,15 @@ export class ProjectsComponent implements OnInit, OnDestroy {
       return;
     }
     this.load();
+    this.loadDrafts();
+  }
+  loadDrafts(): void {
+    this.draftsLoading = true;
+    this.draftsError = '';
+    this.service.listDrafts().pipe(takeUntil(this.destroyed)).subscribe({
+      next: drafts => { this.privateDrafts = drafts; this.draftsLoading = false; },
+      error: () => { this.draftsLoading = false; this.draftsError = 'Your drafts could not be loaded.'; },
+    });
   }
   ngOnDestroy(): void {
     this.destroyed.next(); this.destroyed.complete();
@@ -65,6 +85,17 @@ export class ProjectsComponent implements OnInit, OnDestroy {
       next: rows => {
         this.projects = this.showArchived
           ? latestProjectVersions(rows || []).filter(row => row.archived) : latestActiveProjects(rows || []);
+        for (const { key } of this.scopeFields) {
+          const options = new Set<string>();
+          for (const project of this.projects) {
+            const values = scopeValues(project, key);
+            if (!values.length) options.add('');
+            else values.forEach(value => options.add(value));
+          }
+          const recorded = [...options].sort((first, second) => first.localeCompare(second, undefined, { numeric: true }));
+          this.scopeOptions[key] = key === 'readiness' ? recorded
+            : [...new Set([...SCOPE_OPTIONS[key], ...recorded.filter(Boolean), ''])];
+        }
         this.loading = false;
         this.rebuild();
       },
@@ -75,19 +106,39 @@ export class ProjectsComponent implements OnInit, OnDestroy {
     });
   }
   rebuild(): void {
-    const searched = searchProjects(this.projects, this.query);
-    this.counts = PROJECT_STATUSES.map(status => ({ ...status,
-      count: searched.filter(row => statusKey(row) === status.key).length,
-    })).filter((status, index) => index < 4 || status.count > 0);
-    this.filtered = sortProjects(searched.filter(row => !this.selectedStatus || statusKey(row) === this.selectedStatus), this.sortField, this.ascending);
+    const { modality, areaOfExpertise, readiness } = this.scopeFilters;
+    const counts = this.scopeCounts;
+    counts.modality.clear();
+    counts.areaOfExpertise.clear();
+    const matching = searchProjects(this.projects, this.query).filter(row => {
+      if (this.selectedStatus && statusKey(row) !== this.selectedStatus) return false;
+      if (readiness !== null && !scopeFilterValues(row, 'readiness').includes(readiness)) return false;
+      const modalities = scopeFilterValues(row, 'modality');
+      const fields = scopeFilterValues(row, 'areaOfExpertise');
+      const matchesModality = modality === null || modalities.includes(modality);
+      const matchesField = areaOfExpertise === null || fields.includes(areaOfExpertise);
+      // Each dropdown shows the result of switching its selection, keeping the other filters.
+      if (matchesField) this.countValues(counts.modality, modalities);
+      if (matchesModality) this.countValues(counts.areaOfExpertise, fields);
+      return matchesModality && matchesField;
+    });
+    this.filtered = sortProjects(matching, this.sortField, this.ascending);
     this.page = 0;
   }
-  selectStatus(key: string): void { this.selectedStatus = this.selectedStatus === key ? '' : key; this.rebuild(); }
-  clearFilters(): void { this.query = ''; this.selectedStatus = ''; this.rebuild(); }
+  private countValues(counts: Map<string, number>, values: string[]): void {
+    for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
+  }
+  clearFilters(): void {
+    this.query = '';
+    this.selectedStatus = '';
+    this.scopeFilters = { modality: null, areaOfExpertise: null, readiness: null };
+    this.rebuild();
+  }
   toggleArchived(): void {
     if (!this.isAdmin || this.loading) return;
     this.showArchived = !this.showArchived;
-    this.query = ''; this.selectedStatus = ''; this.load();
+    this.clearFilters();
+    this.load();
   }
   sort(field: ProjectSort): void {
     this.ascending = this.sortField === field ? !this.ascending : true;
@@ -143,8 +194,6 @@ export class ProjectsComponent implements OnInit, OnDestroy {
     return { width: '1200px', maxWidth: 'calc(100vw - 32px)', height: '90vh', panelClass: 'st-project-dialog', autoFocus: true };
   }
   private dialogRow(row: newProjectResponse): newProjectResponse {
-    const values = (value: string | string[]) => (Array.isArray(value) ? value : (value || '').split(','))
-      .map(item => item.replace(/^\[|]$/g, '').trim()).filter(Boolean);
-    return { ...row, modality: values(row.modality), areaOfExpertise: values(row.areaOfExpertise) };
+    return { ...row, modality: projectSelections(row.modality), areaOfExpertise: projectSelections(row.areaOfExpertise) };
   }
 }

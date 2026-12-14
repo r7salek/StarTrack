@@ -1,0 +1,62 @@
+<section aria-label="OTR involvement">
+  <header>
+    <div>
+      <h2>OTR involvement</h2>
+      <p *ngIf="!readOnly">Record one person, funding arrangement and period per entry. Add another entry if a person's funding or period changes.</p>
+    </div>
+    <button *ngIf="!readOnly" mat-flat-button type="button" (click)="add()" [disabled]="disabled"><mat-icon>add</mat-icon> Add OTR member</button>
+  </header>
+  <p class="allocation-total" *ngIf="total !== null">Recorded OTR personnel allocations <strong>{{ money(total) }}</strong><span>Separate from the project's grant total. Amounts cover the full involvement period, not one year.</span></p>
+  <p *ngIf="!visibleRecords.length">No OTR involvement recorded yet.</p>
+  <ng-container *ngIf="!readOnly && rows; else summary">
+    <article *ngFor="let control of rows.controls; let i = index" [formGroup]="group(control)">
+      <div class="entry-heading"><h3>{{ control.value.otrTeamMember || 'OTR member ' + (i + 1) }}</h3><button mat-button type="button" [attr.aria-label]="'Remove OTR entry ' + (i + 1)" (click)="remove(i)" [disabled]="disabled"><mat-icon>delete_outline</mat-icon> Remove</button></div>
+      <ng-container *ngIf="control.value.involvementType === 'personnel'; else historical">
+        <div class="fields">
+          <label>OTR member name *<input formControlName="otrTeamMember" autocomplete="off" [readOnly]="disabled"><small>One person's name, without titles or numbers.</small></label>
+          <mat-form-field appearance="outline"><mat-label>Role on this project</mat-label><mat-select formControlName="roles" multiple [disabled]="disabled" required><mat-option *ngFor="let role of roles" [value]="role.id">{{ role.label }}</mat-option></mat-select><mat-hint>Select all roles for this entry.</mat-hint></mat-form-field>
+          <label *ngIf="control.value.roles?.includes('other')">Other role *<input formControlName="roleOther" [readOnly]="disabled"></label>
+          <mat-form-field appearance="outline"><mat-label>Funding source</mat-label><mat-select formControlName="fundingSource" [disabled]="disabled" required><mat-option *ngFor="let source of sources" [value]="source.id">{{ source.label }}</mat-option></mat-select></mat-form-field>
+          <label *ngIf="control.value.fundingSource === 'other'">Other funding source *<input formControlName="fundingSourceOther" [readOnly]="disabled"></label>
+          <label>Funding name or reference<input formControlName="fundingReference" [readOnly]="disabled"><small>Identify the grant, funder or internal arrangement.</small></label>
+          <label>Total allocated amount (£) *<input type="text" inputmode="decimal" formControlName="allocatedAmount" [readOnly]="disabled"><small>Total for this entry's full period. Enter 0 if no cost is allocated.</small></label>
+          <label>FTE / time commitment<input type="text" inputmode="decimal" formControlName="fte" [readOnly]="disabled"><small>Optional. 0 to 1, for example 0.2 for 20%. Do not repeat the full commitment across split-funding entries.</small></label>
+          <label>Involvement start date *<input type="date" formControlName="involvementStartDate" [readOnly]="disabled"></label>
+          <label>Involvement end date *<input type="date" formControlName="involvementEndDate" [readOnly]="disabled"></label>
+        </div>
+        <p class="hint">These are the person's involvement dates. They do not have to match the project or grant dates.</p>
+        <p class="error" *ngIf="control.touched && control.hasError('dateOrder')">End date cannot precede start date.</p>
+        <p class="error" *ngIf="control.get('fte')?.touched && control.get('fte')?.hasError('fte')">Enter FTE between 0 and 1, with at most two decimal places.</p>
+        <p class="error" *ngIf="control.get('allocatedAmount')?.touched && control.get('allocatedAmount')?.hasError('money')">Enter a non-negative GBP amount with at most two decimal places.</p>
+        <p class="error" *ngIf="control.get('otrTeamMember')?.touched && control.get('otrTeamMember')?.hasError('personalName')">Use letters, spaces, apostrophes or hyphens, without numbers.</p>
+      </ng-container>
+      <ng-template #historical>
+        <p class="historical">Historical OTR record. Original role, funding and date are retained. Add a new entry to record a structured allocation.</p>
+        <div class="fields">
+          <label>OTR member name<input formControlName="otrTeamMember" [readOnly]="disabled"></label>
+          <label>Original role<input formControlName="otrRole" [readOnly]="disabled"></label>
+          <label>Original funding information<input formControlName="otrFunding" [readOnly]="disabled"></label>
+        </div>
+        <p *ngIf="control.value.otrDate">Original recorded date: {{ control.value.otrDate | date:'mediumDate' }}</p>
+      </ng-template>
+      <label class="notes">Contribution or funding notes<textarea formControlName="otrOtherInfo" rows="2" maxlength="255" [readOnly]="disabled"></textarea><small>Up to 255 characters.</small></label>
+    </article>
+  </ng-container>
+  <ng-template #summary>
+    <article *ngFor="let record of visibleRecords">
+      <h3>{{ record['otrTeamMember'] || 'OTR involvement' }}</h3>
+      <ng-container *ngIf="record['involvementType'] === 'personnel'; else historicalSummary">
+        <dl>
+          <dt>Roles</dt><dd>{{ roleLabels(record['roles']) }}<span *ngIf="$any(record['roles'])?.includes('other') && record['roleOther']"> · {{ record['roleOther'] }}</span></dd>
+          <dt>Funding source</dt><dd>{{ sourceLabel(record['fundingSource']) }}<span *ngIf="record['fundingSource'] === 'other' && record['fundingSourceOther']"> · {{ record['fundingSourceOther'] }}</span></dd>
+          <ng-container *ngIf="record['fundingReference']"><dt>Funding reference</dt><dd>{{ record['fundingReference'] }}</dd></ng-container>
+          <ng-container *ngIf="record['allocatedAmount'] != null"><dt>Total allocation</dt><dd>{{ money(record['allocatedAmount']) }}</dd></ng-container>
+          <ng-container *ngIf="record['fte'] != null"><dt>FTE</dt><dd>{{ record['fte'] }}</dd></ng-container>
+          <dt>Involvement period</dt><dd>{{ record['involvementStartDate'] || 'Not entered' }} to {{ record['involvementEndDate'] || 'Not entered' }}</dd>
+        </dl>
+      </ng-container>
+      <ng-template #historicalSummary><p class="historical">Historical OTR record</p><dl><dt>Original role</dt><dd>{{ record['otrRole'] || 'Not entered' }}</dd><dt>Original funding</dt><dd>{{ record['otrFunding'] || 'Not entered' }}</dd><dt>Original date</dt><dd>{{ $any(record['otrDate']) | date:'mediumDate' }}</dd></dl></ng-template>
+      <p *ngIf="record['otrOtherInfo']">{{ record['otrOtherInfo'] }}</p>
+    </article>
+  </ng-template>
+</section>

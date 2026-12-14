@@ -149,7 +149,7 @@ class ApiContractTests {
     void allNineChildContractsRetainTheirExactNames() throws Exception {
         assertFields(new GroupMemberRowsResponse(), "id lastNamePostDoc firstNamePostDoc emailPostDoc "
                 + "departmentPostDoc positionPostDoc crsidPostDoc otherInforPostDoc");
-        assertFields(new OutputRowsResponse(), "id output confirmation outputQuantity output_description");
+        assertFields(new OutputRowsResponse(), "id output confirmation outputQuantity output_description outputType title reference outputDate link organisation status scope amount currency");
         assertFields(new CollaborationRowsResponse(), "id collaboration collaborationName collaborationEmail "
                 + "collaborationLocation collaborationOtherInfo");
         assertFields(new ExternalAdvisorsRowsResponse(), "id externalAdvisorsMeeting externalAdvisorsOrganisation "
@@ -157,7 +157,7 @@ class ApiContractTests {
         assertFields(new SubContractorsRowsResponse(), "id subContractorsName subContractorsEmail "
                 + "subContractorsExpertise subContractorsOrganisation subContractorsOtherInfo");
         assertFields(new PpiRowsResponse(), "id ppiMeeting ppiContact ppiGroup ppiOutcome");
-        assertFields(new otrRowsResponse(), "id otrTeamMember otrRole otrFunding otrDate otrOtherInfo");
+        assertFields(new otrRowsResponse(), "id otrTeamMember otrRole otrFunding otrDate otrOtherInfo involvementType roles roleOther fundingSource fundingSourceOther fundingReference allocatedAmount currency fte involvementStartDate involvementEndDate");
         assertFields(new FundingRowsResponse(), FUNDING_FIELDS);
         assertFields(new FundingRowsByID(), FUNDING_FIELDS);
         assertFields(new FundingOverviewRowsResponse(), OVERVIEW_FIELDS);

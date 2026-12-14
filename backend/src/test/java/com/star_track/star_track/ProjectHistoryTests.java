@@ -88,6 +88,28 @@ class ProjectHistoryTests {
         verify(versions, never()).saveAndFlush(any());
     }
 
+    @Test void editingPreservesAcquiredFundingWithoutReusingHistoricalChildIds() {
+        ProjectCreate previous = previous(1);
+        FundingRows funding = new FundingRows();
+        funding.setId(71L);
+        funding.setFunding("UKRI-MRC");
+        funding.setScheme("DPFS");
+        funding.setValue(12000);
+        previous.setFundingRows(Set.of(funding));
+        when(roots.lockById(projectId)).thenReturn(Optional.of(root(false)));
+        when(versions.findFirstByProjectIdOrderByVersionNumberDesc(projectId)).thenReturn(Optional.of(previous));
+
+        ProjectCreate next = service.append(projectId, 1, payload());
+
+        assertEquals(1, next.getFundingRows().size());
+        FundingRows retained = next.getFundingRows().iterator().next();
+        assertEquals("DPFS", retained.getScheme());
+        assertEquals(12000, retained.getValue());
+        assertNull(retained.getId());
+        assertNotSame(funding, retained);
+        assertEquals(71L, funding.getId());
+    }
+
     @Test void suppliedLegacyVersionCannotReferToAnotherPermanentProject() {
         when(roots.lockById(projectId)).thenReturn(Optional.of(root(false)));
         when(versions.findFirstByProjectIdOrderByVersionNumberDesc(projectId)).thenReturn(Optional.of(previous(1)));
@@ -184,6 +206,83 @@ class ProjectHistoryTests {
         assertEquals("Identical input", copies.get(1).getFirstNamePostDoc());
     }
 
+    @Test void knowledgeOutputMetadataPersistsAndStatusCopiesPreserveTwoPublications() {
+        ProjectCreateDTO dto = payload();
+        var first = new com.star_track.star_track.starTrack.dto.OutputRowsResponse();
+        first.setOutputType("academic-publication");
+        first.setTitle("First publication");
+        first.setReference("10.1234/first");
+        first.setOutputQuantity(1L);
+        first.setOutputDate(java.time.LocalDate.of(2026, 10, 2));
+        var second = new com.star_track.star_track.starTrack.dto.OutputRowsResponse();
+        second.setOutputType("academic-publication");
+        second.setTitle("Second publication");
+        second.setReference("10.1234/second");
+        second.setOutputQuantity(1L);
+        dto.setOutputRows(List.of(first, second));
+        ProjectCreate created = service.create(dto);
+        assertEquals(2, created.getOutputRows().size());
+        assertEquals(Set.of("10.1234/first", "10.1234/second"),
+                created.getOutputRows().stream().map(OutputRows::getReference).collect(java.util.stream.Collectors.toSet()));
+        assertEquals(2L, created.getOutputRows().stream().mapToLong(OutputRows::getOutputQuantity).sum());
+        created.setId(10L);
+        created.setProjectId(projectId);
+        created.setVersionNumber(1);
+        when(versions.findById(10L)).thenReturn(Optional.of(created));
+        when(roots.lockById(projectId)).thenReturn(Optional.of(root(false)));
+        when(versions.findFirstByProjectIdOrderByVersionNumberDesc(projectId)).thenReturn(Optional.of(created));
+        ProjectCreate next = service.updateUserPerm(10L, ProjectCreate.ACCEPTED);
+        assertEquals(2, next.getOutputRows().size());
+        assertEquals(Set.of("10.1234/first", "10.1234/second"),
+                next.getOutputRows().stream().map(OutputRows::getReference).collect(java.util.stream.Collectors.toSet()));
+        for (OutputRows copy : next.getOutputRows()) {
+            assertNull(copy.getId());
+            assertEquals("academic-publication", copy.getOutputType());
+            assertEquals(1L, copy.getOutputQuantity());
+            assertTrue(created.getOutputRows().stream().noneMatch(old -> old == copy));
+        }
+    }
+
+    @Test void otrPersonnelFundingPeriodsAndDistinctRowsSurviveCreationAndHistoryCopies() {
+        ProjectCreateDTO dto = payload();
+        var first = OtrPersonnelTests.complete();
+        first.setFte(new java.math.BigDecimal("0.20"));
+        first.setFundingReference("Project grant A");
+        var second = OtrPersonnelTests.complete();
+        second.setFundingSource("otr-internal");
+        second.setFundingReference("OTR grant B");
+        second.setAllocatedAmount(new java.math.BigDecimal("2400.50"));
+        second.setInvolvementStartDate(java.time.LocalDate.of(2027, 6, 2));
+        dto.setOtrRows(List.of(first, second, OtrPersonnelTests.complete()));
+        ProjectCreate created = service.create(dto);
+        assertEquals(3, created.getOtrRows().size());
+        assertEquals(Set.of("project-grant", "otr-internal"), created.getOtrRows().stream()
+                .map(OtrRows::getFundingSource).collect(java.util.stream.Collectors.toSet()));
+        assertEquals(3, created.getOtrRows().stream().filter(row -> "Alex Smith".equals(row.getOtrTeamMember())).count());
+        assertTrue(created.getOtrRows().stream().anyMatch(row -> "OTR grant B".equals(row.getFundingReference())
+                && new java.math.BigDecimal("2400.50").equals(row.getAllocatedAmount())
+                && java.time.LocalDate.of(2027, 6, 2).equals(row.getInvolvementStartDate())));
+        created.setId(10L);
+        created.setProjectId(projectId);
+        created.setVersionNumber(1);
+        when(versions.findById(10L)).thenReturn(Optional.of(created));
+        when(roots.lockById(projectId)).thenReturn(Optional.of(root(false)));
+        when(versions.findFirstByProjectIdOrderByVersionNumberDesc(projectId)).thenReturn(Optional.of(created));
+        ProjectCreate next = service.updateUserPerm(10L, ProjectCreate.ACCEPTED);
+        assertEquals(3, next.getOtrRows().size());
+        for (OtrRows copy : next.getOtrRows()) {
+            assertNull(copy.getId());
+            assertEquals(List.of("project-manager"), copy.getRoles());
+            assertEquals(java.time.LocalDate.of(2028, 10, 2), copy.getInvolvementEndDate());
+            assertTrue(created.getOtrRows().stream().noneMatch(old -> old == copy));
+            copy.setRoles(List.of("regulatory-adviser"));
+        }
+        assertTrue(created.getOtrRows().stream().allMatch(old -> List.of("project-manager").equals(old.getRoles())));
+
+        dto.setOtrRows(List.of(first, first));
+        assertEquals(2, service.create(dto).getOtrRows().size());
+    }
+
     @Test void ambiguousLegacyNameNeverCombinesIndependentHistories() {
         ProjectCreate first = previous(1);
         ProjectCreate second = previous(1);
@@ -221,15 +320,27 @@ class ProjectHistoryTests {
     static ProjectCreateDTO payload() {
         ProjectCreateDTO dto = new ProjectCreateDTO();
         dto.setProjectName("Same title");
+        dto.setFirstNamePI("Synthetic");
+        dto.setLastNamePI("Researcher");
+        dto.setEmailPI("synthetic@example.test");
+        dto.setDepartmentPI("Department 1");
+        dto.setCrsidPI("sr123");
+        dto.setModality(List.of("Diagnostic"));
+        dto.setAreaOfExpertise(List.of("Cancer"));
         dto.setGroupMemberRows(List.of());
         dto.setOutputRows(List.of());
-        dto.setCollaborationRows(List.of());
+        var collaboration = new com.star_track.star_track.starTrack.dto.CollaborationRowsResponse();
+        collaboration.setCollaboration("None");
+        dto.setCollaborationRows(List.of(collaboration));
         dto.setExternalAdvisorsRows(List.of());
         dto.setSubContractorsRows(List.of());
         dto.setPpiRows(List.of());
         dto.setOtrRows(List.of());
         dto.setFundingRows(List.of());
-        dto.setFundingOverviewRows(List.of());
+        var funding = new com.star_track.star_track.starTrack.dto.FundingOverviewRowsResponse();
+        funding.setFundingOverview(List.of("NIHR"));
+        funding.setSchemeOverview("i4i Connect");
+        dto.setFundingOverviewRows(List.of(funding));
         return dto;
     }
 }

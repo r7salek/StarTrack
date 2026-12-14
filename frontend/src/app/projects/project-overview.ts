@@ -1,6 +1,40 @@
 import { newProjectResponse } from '../models/projectUpdate';
+import { OTHER_SCOPE } from '../services/project-scope-options';
 
 export type ProjectSort = 'projectName' | 'pi' | 'departmentPI' | 'status';
+export const PROJECT_SCOPE_FIELDS = [
+  { key: 'modality', label: 'Modality' },
+  { key: 'areaOfExpertise', label: 'Research field' },
+  { key: 'readiness', label: 'TRL readiness' },
+] as const;
+export type ProjectScopeField = typeof PROJECT_SCOPE_FIELDS[number]['key'];
+
+export function scopeValues(project: newProjectResponse, field: ProjectScopeField): string[] {
+  if (field === 'readiness') {
+    const readiness = project.readiness?.trim();
+    return readiness ? [readiness] : [];
+  }
+  const selections = projectSelections(project[field]);
+  const other = (field === 'modality' ? project.modalityOther : project.areaOfExpertiseOther)?.trim();
+  return [...new Set(selections.map(selection =>
+    selection === OTHER_SCOPE && other ? 'Other: ' + other : selection))];
+}
+
+export function scopeFilterValues(project: newProjectResponse, field: ProjectScopeField): string[] {
+  const values = scopeValues(project, field);
+  if (!values.length) return [''];
+  // Custom entries match both their individual label and the collective Other option.
+  if (field !== 'readiness' && values.some(value => value.startsWith('Other: ')) && !values.includes(OTHER_SCOPE)) {
+    values.push(OTHER_SCOPE);
+  }
+  return values;
+}
+
+export function projectSelections(value: string | string[] | null | undefined): string[] {
+  const selections = Array.isArray(value) ? value : (value ?? '').split(',').map(item =>
+    item.trim().replace(/^\[|\]$/g, ''));
+  return selections.map(selection => selection.trim()).filter(selection => selection && selection !== 'null');
+}
 export const PROJECT_STATUSES = [
   { key: 'SUBMITTED', label: 'Submitted' },
   { key: 'ACCEPTED', label: 'Accepted' },

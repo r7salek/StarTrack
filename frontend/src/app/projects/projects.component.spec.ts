@@ -1,5 +1,6 @@
 import { of, Subject, throwError } from 'rxjs';
 import { ProjectsComponent } from './projects.component';
+import { OTHER_SCOPE, SCOPE_OPTIONS } from '../services/project-scope-options';
 import { latestActiveProjects, piName, searchProjects, sortProjects, statusKey, statusLabel } from './project-overview';
 import { newProjectResponse } from '../models/projectUpdate';
 import { TestBed } from '@angular/core/testing';
@@ -52,7 +53,8 @@ describe('Project overview data', () => {
 
 describe('ProjectsComponent', () => {
   function setup(admin = false, response: any = of([])) {
-    const service = jasmine.createSpyObj('CreateProjectService', ['getCreateProjectDataLatest', 'getCreateProjectData', 'populateForm', 'archiveProject']);
+    const service = jasmine.createSpyObj('CreateProjectService', ['getCreateProjectDataLatest', 'getCreateProjectData', 'populateForm', 'archiveProject', 'listDrafts']);
+    service.listDrafts.and.returnValue(of([]));
     service.getCreateProjectDataLatest.and.returnValue(response);
     service.archiveProject.and.returnValue(of(undefined));
     const storage = { getToken: () => 'synthetic-token', getUser: () => ({ roles: [admin ? 'ROLE_ADMIN' : 'ROLE_USER'] }) };
@@ -66,7 +68,7 @@ describe('ProjectsComponent', () => {
     const { component } = setup(false, pending);
     component.ngOnInit();
     expect(component.loading).toBeTrue();
-    expect(component.counts).toEqual([]);
+    expect(component.filtered).toEqual([]);
     component.ngOnDestroy();
     expect(pending.observed).toBeFalse();
   });
@@ -80,16 +82,49 @@ describe('ProjectsComponent', () => {
     expect(component.error).toBe('');
     expect(component.filtered.length).toBe(1);
   });
-  it('updates chart counts from search and filters rows by the selected status', () => {
-    const { component } = setup(false, of([project('a'), project('b', 'ACCEPTED'), project('c', 'CLOSED', { departmentPI: 'Surgery' })]));
+  it('combines multi-valued scope fields with optional recorded status and clears every filter', () => {
+    const { component } = setup(false, of([
+      project('a', 'SUBMITTED', { modality: '[Medical device]', areaOfExpertise: ['Oncology'], readiness: 'TRL4' }),
+      project('b', 'ACCEPTED', { modality: '[Diagnostic, Medical device]', areaOfExpertise: ['Neurology', 'Oncology'], readiness: 'TRL4' }),
+      project('c', 'CLOSED', { modality: ['Diagnostic'], areaOfExpertise: '[Oncology]', readiness: '' }),
+    ]));
     component.load();
-    component.query = 'medicine'; component.rebuild(); component.selectStatus('ACCEPTED');
+    expect(component.scopeOptions.modality).toEqual([...SCOPE_OPTIONS.modality, '']);
+    expect(component.scopeOptions.areaOfExpertise).toEqual([...SCOPE_OPTIONS.areaOfExpertise, '']);
+    component.scopeFilters = { modality: 'Diagnostic', areaOfExpertise: 'Oncology', readiness: 'TRL4' };
+    component.selectedStatus = 'ACCEPTED';
+    component.rebuild();
     expect(component.filtered.map(row => row.projectId)).toEqual(['b']);
-    expect(component.counts.find(item => item.key === 'SUBMITTED')?.count).toBe(1);
-    expect(component.counts.find(item => item.key === 'CLOSED')?.count).toBe(0);
+    component.selectedStatus = '';
+    component.scopeFilters.readiness = '';
+    component.rebuild();
+    expect(component.filtered.map(row => row.projectId)).toEqual(['c']);
     component.clearFilters();
     expect(component.filtered.length).toBe(3);
-    expect(component.selectedStatus).toBe('');
+    expect(component.hasFilters).toBeFalse();
+  });
+  it('counts distinct projects and keeps individual custom, legacy and missing choices available', () => {
+    const { component } = setup(false, of([
+      project('a', 'ACCEPTED', { modality: [OTHER_SCOPE, OTHER_SCOPE], modalityOther: 'Optics', areaOfExpertise: ['Legacy'] }),
+      project('b', 'SUBMITTED', { modality: [OTHER_SCOPE], modalityOther: 'Robotics' }),
+      project('c'),
+    ]));
+    component.load();
+    expect(component.scopeOptions.modality).toContain('Other: Optics');
+    expect(component.scopeOptions.areaOfExpertise).toContain('Legacy');
+    expect(component.scopeCounts.modality.get(OTHER_SCOPE)).toBe(2);
+    expect(component.scopeCounts.modality.get('Other: Optics')).toBe(1);
+    expect(component.scopeCounts.modality.get('')).toBe(1);
+    component.scopeFilters.modality = OTHER_SCOPE;
+    component.rebuild();
+    expect(component.filtered.length).toBe(2);
+    component.scopeFilters.modality = 'Other: Optics';
+    component.rebuild();
+    expect(component.filtered.map(row => row.projectId)).toEqual(['a']);
+    expect(component.scopeCounts.areaOfExpertise.get('Legacy')).toBe(1);
+    component.scopeFilters.modality = '';
+    component.rebuild();
+    expect(component.filtered.map(row => row.projectId)).toEqual(['c']);
   });
   it('paginates at 15 rows and resets the page after filters change', () => {
     const { component } = setup(false, of(Array.from({ length: 17 }, (_, i) => project(String(i)))));
@@ -163,7 +198,8 @@ describe('ProjectsComponent', () => {
 
 describe('Rendered project overview', () => {
   async function render(admin = false, response: any = of([project('a'), project('b', 'ACCEPTED')])) {
-    const service = { getCreateProjectDataLatest: jasmine.createSpy('load').and.returnValue(response) };
+    const service = { getCreateProjectDataLatest: jasmine.createSpy('load').and.returnValue(response),
+      listDrafts: () => of([]) };
     await TestBed.configureTestingModule({
       declarations: [ProjectsComponent],
       imports: [CommonModule, FormsModule, SharedModule, RouterTestingModule, NoopAnimationsModule],
@@ -178,15 +214,42 @@ describe('Rendered project overview', () => {
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     return { fixture, element: fixture.nativeElement as HTMLElement, service };
   }
-  it('filters rendered rows when a keyboard-operable status button is clicked and hides user management controls', async () => {
+  it('filters shared rows by recorded status while keeping private drafts accessible to their owner', async () => {
     const { fixture, element } = await render();
+    fixture.componentInstance.privateDrafts = [{ id: 'review', projectName: 'Private draft', revision: 1, updatedAt: '2026-12-14T12:00:00Z' }];
     expect(element.querySelectorAll('tbody tr').length).toBe(2);
-    (element.querySelector('[aria-label="Accepted: 1 projects"]') as HTMLButtonElement).click();
+    const status = element.querySelector('#recorded-status-filter') as HTMLSelectElement;
+    status.value = 'ACCEPTED';
+    status.dispatchEvent(new Event('change'));
     fixture.detectChanges();
+    expect(element.querySelector('a[href*="draft=review"]')?.textContent).toContain('Private draft');
     expect(element.querySelectorAll('tbody tr').length).toBe(1);
     expect(element.querySelector('tbody')?.textContent).toContain('Project b');
     expect(element.querySelector('[aria-label^="Manage "]')).toBeNull();
     expect(element.textContent).not.toContain('View archived projects');
+  });
+  it('shows all scope choices and recalculates counts against other filters even with no matches', async () => {
+    const { fixture, element } = await render(false, of([
+      project('a', 'ACCEPTED', { modality: ['Diagnostic', 'Diagnostic'], areaOfExpertise: ['Oncology'] }),
+      project('b', 'SUBMITTED', { modality: ['Diagnostic'], areaOfExpertise: ['Neurology'] }),
+    ]));
+    const modality = element.querySelector('#modality-filter') as HTMLSelectElement;
+    const field = element.querySelector('#areaOfExpertise-filter') as HTMLSelectElement;
+    const labels = (select: HTMLSelectElement) => Array.from(select.options, option => option.text);
+    expect(labels(modality)).toContain('Diagnostic (2)');
+    expect(labels(modality)).toContain('Gene therapy (0)');
+    expect(labels(field)).toContain('Not recorded (0)');
+    expect(labels(field)).toContain('Ophthalmology (0)');
+    field.selectedIndex = labels(field).indexOf('Oncology (1)');
+    field.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(labels(modality)).toContain('Diagnostic (1)');
+    modality.selectedIndex = labels(modality).indexOf('Gene therapy (0)');
+    modality.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(element.textContent).toContain('No matching projects');
+    expect(labels(modality)).toContain('Diagnostic (1)');
+    expect(labels(field)).toContain('Oncology (0)');
   });
   it('shows management menus only for administrators', async () => {
     const { element } = await render(true);
@@ -195,24 +258,24 @@ describe('Rendered project overview', () => {
   });
   it('labels the archived table accurately for assistive technology', async () => {
     const { fixture, element } = await render(true);
-    expect(element.querySelector('caption')?.textContent).toBe('Shared active research projects');
+    expect(element.querySelector('caption')?.textContent).toBe('Shared research project portfolio');
     fixture.componentInstance.showArchived = true;
     fixture.detectChanges();
-    expect(element.querySelector('caption')?.textContent).toBe('Shared archived research projects');
+    expect(element.querySelector('caption')?.textContent).toBe('Archived research projects');
   });
-  it('does not render a chart during loading or a request failure, then permits retry', async () => {
+  it('does not render filters during loading or a request failure, then permits retry', async () => {
     const pending = new Subject<newProjectResponse[]>();
     const { fixture, element, service } = await render(false, pending);
     expect(element.textContent).toContain('Loading projects');
-    expect(element.querySelector('.status-bars')).toBeNull();
+    expect(element.querySelector('#modality-filter')).toBeNull();
     pending.error({ status: 500 }); fixture.detectChanges();
     expect(element.textContent).toContain('could not be loaded');
-    expect(element.querySelector('.status-bars')).toBeNull();
+    expect(element.querySelector('#modality-filter')).toBeNull();
     service.getCreateProjectDataLatest.and.returnValue(of([]));
     (Array.from(element.querySelectorAll('button')).find(button => button.textContent === 'Retry') as HTMLButtonElement).click();
     fixture.detectChanges();
-    expect(element.textContent).toContain('Create the first project');
-    expect(element.querySelector('.status-bars')).toBeNull();
+    expect(element.textContent).toContain('No projects in the portfolio');
+    expect(element.querySelector('#modality-filter')).toBeNull();
   });
   it('renders the next page when Next is activated', async () => {
     const { fixture, element } = await render(false, of(Array.from({ length: 17 }, (_, i) => project(String(i)))));

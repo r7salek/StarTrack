@@ -19,7 +19,12 @@ import html2canvas from 'html2canvas';
 import jspdf, { jsPDF } from 'jspdf';
 import { NotificationService } from '../../services/notification.service';
 import { CreateProjectService } from '../../services/CreateProject.service';
-import { newProject } from '../../models/projectUpdate';
+import { newProject, GroupMemberRowsResponse } from '../../models/projectUpdate';
+import { installProjectValidation, restorePosition, serializePosition } from '../../services/project-field-validation';
+import { SCOPE_OPTIONS } from '../../services/project-scope-options';
+import { PROJECT_FUNDERS, editableFunders, editableScheme, schemesFor } from '../../services/project-funding-options';
+import { createKnowledgeOutputRow, serializeKnowledgeOutputs, meaningfulOutput } from '../../services/knowledge-outputs';
+import { createOtrRow, meaningfulOtr, serializeOtrRows } from '../../services/otr-involvement';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TokenStorageService } from '../../core/login/_services/token-storage.service';
 import { FormArray, FormBuilder, FormGroup, Validators } from '@angular/forms';
@@ -35,6 +40,7 @@ import { MatStepper } from '@angular/material/stepper';
   styleUrls: ['./updateProject.component.scss'],
 })
 export class UpdateProjectComponent implements OnInit, AfterViewInit, OnDestroy {
+  readonly scopeOptions = SCOPE_OPTIONS;
   @ViewChild('stepper') stepper?: MatStepper;
   @ViewChild('editorFields') editorFields?: ElementRef<HTMLElement>;
   private unregisterDraft?: () => void;
@@ -42,6 +48,15 @@ export class UpdateProjectComponent implements OnInit, AfterViewInit, OnDestroy 
   private isDestroyed = false;
   loading = true;
   loadError = '';
+  validation!: ReturnType<typeof installProjectValidation>;
+  legacyFundingDetails: readonly string[][] = [];
+
+  fundingSchemes(index: number): string[] {
+    const rows = this.createProjectService.form5.get('fundingOverviewRows');
+    if (!(rows instanceof FormArray)) return [];
+    const row = rows.at(index);
+    return schemesFor(row.get('fundingOverview')?.value || [], row.get('schemeOverview')?.value);
+  }
 
   get hasUnsavedChanges(): boolean {
     return !this.saveSucceeded && [this.createProjectService.form, this.createProjectService.form1,
@@ -62,6 +77,7 @@ export class UpdateProjectComponent implements OnInit, AfterViewInit, OnDestroy 
     this.destroyed.next();
     this.destroyed.complete();
     this.unregisterDraft?.();
+    this.validation?.destroy();
   }
   // Component-wide data arrays
   dataSource: any[] = [];
@@ -129,16 +145,9 @@ export class UpdateProjectComponent implements OnInit, AfterViewInit, OnDestroy 
   formContainer!: ElementRef;
   @ViewChild('autosize') autosize!: CdkTextareaAutosize;
   // Values for form options and dropdowns
-  public outputValue = [
-    'Publications',
-    'Patent(s)',
-    'Licence(s)',
-    'Spinout (registered?)',
-    'Other (please specify)',
-  ];
   public collaborationValue = ['Academic', 'Industry', 'NHS', 'Other', 'None'];
   public confirmationValue = ['YES', 'NO'];
-  public positionValue = ['PHD', 'POSTDOC'];
+  public positionValue = ['PHD', 'POSTDOC', 'Other'];
   maxChars3!: 65000;
   public collaborationLocationValue = [
     'Cambridge',
@@ -206,6 +215,10 @@ export class UpdateProjectComponent implements OnInit, AfterViewInit, OnDestroy 
   }
 
   ngOnInit() {
+    this.fundingValue = [...PROJECT_FUNDERS];
+    const service = this.createProjectService;
+    this.validation = installProjectValidation({ main: service.form, primaryFunding: service.form5,
+      scope: service.form3, contacts: service.form1, outputs: service.form2, otr: service.form4 });
     this.dialogRef.disableClose = true;
     [this.createProjectService.form, this.createProjectService.form1, this.createProjectService.form2,
       this.createProjectService.form3, this.createProjectService.form4, this.createProjectService.form5]
@@ -286,7 +299,8 @@ export class UpdateProjectComponent implements OnInit, AfterViewInit, OnDestroy 
         firstNamePostDoc: [item.firstNamePostDoc],
         emailPostDoc: [item.emailPostDoc],
         departmentPostDoc: [item.departmentPostDoc],
-        positionPostDoc: [item.positionPostDoc],
+        positionPostDoc: [restorePosition(item.positionPostDoc || '', ['PHD', 'POSTDOC']).position],
+        positionPostDocOther: [restorePosition(item.positionPostDoc || '', ['PHD', 'POSTDOC']).other],
         crsidPostDoc: [item.crsidPostDoc],
         otherInforPostDoc: [item.otherInforPostDoc],
       });
@@ -301,16 +315,7 @@ export class UpdateProjectComponent implements OnInit, AfterViewInit, OnDestroy 
     ) as FormArray;
     samplesRowsArray.clear(); // Clear existing controls if any
 
-    for (const item of res2) {
-      const sampleRow = this.fb.group({
-        output: [item.output, Validators.required],
-        confirmation: [item.confirmation, Validators.required],
-        outputQuantity: [item.outputQuantity],
-        output_description: [item.output_description],
-      });
-
-      samplesRowsArray.push(sampleRow);
-    }
+    for (const item of res2.filter(meaningfulOutput)) samplesRowsArray.push(createKnowledgeOutputRow(item));
   }
   // Function to initialize the samplesRows FormArray
   initializeCollaborationRows(res2: any[]) {
@@ -376,13 +381,8 @@ export class UpdateProjectComponent implements OnInit, AfterViewInit, OnDestroy 
     samplesRowsArray.clear(); // Clear existing controls if any
 
     for (const item of res2) {
-      const sampleRow = this.fb.group({
-        otrTeamMember: [item.otrTeamMember],
-        otrRole: [item.otrRole],
-        otrFunding: [item.otrFunding],
-        otrDate: [item.otrDate],
-        otrOtherInfo: [item.otrOtherInfo],
-      });
+      if (!meaningfulOtr(item)) continue;
+      const sampleRow = createOtrRow(item);
 
       samplesRowsArray.push(sampleRow);
     }
@@ -437,13 +437,14 @@ export class UpdateProjectComponent implements OnInit, AfterViewInit, OnDestroy 
   }
   // funding Overview intialization
   initializeFundingOverviewRows(res2: any[]) {
+    this.legacyFundingDetails = res2.map(item => [...editableScheme(item).legacyDetails]);
     const samplesRowsArray = this.createProjectService.form5.get(
       'fundingOverviewRows'
     ) as FormArray;
     samplesRowsArray.clear(); // Clear existing controls if any
     for (const item of res2) {
       const sampleRow = this.fb.group({
-        fundingOverview: [item.fundingOverview], // Use the array directly
+        fundingOverview: [editableFunders(item.fundingOverview || [])],
         fundingOverviewOther: [item.fundingOverviewOther],
         fundingOverviewNIHR: [item.fundingOverviewNIHR],
         fundingOverviewNIHROther: [item.fundingOverviewNIHROther],
@@ -453,7 +454,7 @@ export class UpdateProjectComponent implements OnInit, AfterViewInit, OnDestroy 
         fundingOverviewWellcomeTrustOther: [
           item.fundingOverviewWellcomeTrustOther,
         ],
-        schemeOverview: [item.schemeOverview],
+        schemeOverview: [editableScheme(item).schemeOverview],
         schemeOverviewOther: [item.schemeOverviewOther],
         valueOverview: [item.valueOverview],
         fundingOverviewStartDate: [item.fundingOverviewStartDate],
@@ -576,6 +577,7 @@ export class UpdateProjectComponent implements OnInit, AfterViewInit, OnDestroy 
       'fundingOverviewRows'
     ) as FormArray;
     const formGroup = fundingRowsArray.at(index) as FormGroup;
+    formGroup.patchValue({ schemeOverview: '', schemeOverviewOther: '' });
 
     if (value && !value.includes('UKRI-MRC')) {
       const fundingUKRIMRCControl = formGroup.get('fundingOverviewUKRIMRC');
@@ -689,7 +691,10 @@ export class UpdateProjectComponent implements OnInit, AfterViewInit, OnDestroy 
       departmentPI: this.createProjectService.form.get('departmentPI')?.value,
       crsidPI: this.createProjectService.form.get('crsidPI')?.value,
       otherInforPI: this.otherInforPI,
-      groupMemberRows: this.createProjectService.form.value.groupMemberRows,
+      groupMemberRows: this.createProjectService.form.value.groupMemberRows.map((row: GroupMemberRowsResponse & { positionPostDocOther?: string }) => {
+        const { positionPostDocOther, ...rest } = row;
+        return { ...rest, positionPostDoc: serializePosition(row.positionPostDoc, positionPostDocOther || '') };
+      }),
       // ... (repeat for other fields in this.form)
     };
     // this.AddToProjectUpdate = defaultNewProject;
@@ -723,7 +728,7 @@ export class UpdateProjectComponent implements OnInit, AfterViewInit, OnDestroy 
       subContractorsRows:
         this.createProjectService.form1.value.subContractorsRows,
       ppiRows: this.createProjectService.form1.value.ppiRows,
-      otrRows: this.createProjectService.form4.value.otrRows,
+      otrRows: serializeOtrRows(this.createProjectService.form4.value.otrRows),
     };
     // Copy values from this.form2 to AddToProjectUpdate
     this.AddToProjectUpdate = {
@@ -753,7 +758,7 @@ export class UpdateProjectComponent implements OnInit, AfterViewInit, OnDestroy 
         this.createProjectService.form3.get('projectBackground')?.value,
       briefDescription:
         this.createProjectService.form3.get('briefDescription')?.value,
-      outputRows: this.createProjectService.form2.value.outputRows,
+      outputRows: serializeKnowledgeOutputs(this.createProjectService.form2.value.outputRows),
     };
     this.dataSource = this.createProjectService.form2.value.outputRows;
     this.groupMember = this.createProjectService.form.value.groupMemberRows;
@@ -950,6 +955,7 @@ export class UpdateProjectComponent implements OnInit, AfterViewInit, OnDestroy 
     }
   }
   prepareSave(): boolean {
+    this.validation?.refresh();
     const forms = [this.createProjectService.form, this.createProjectService.form5,
       this.createProjectService.form3, this.createProjectService.form1,
       this.createProjectService.form2, this.createProjectService.form4];

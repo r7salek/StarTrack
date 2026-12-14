@@ -49,4 +49,24 @@ public class OutputRowsResponse {
      * Provides additional context or explanation about the output.
      */
     private String output_description;
+    private String outputType;
+    private String title;
+    private String reference;
+    @com.fasterxml.jackson.annotation.JsonFormat(pattern = "uuuu-MM-dd", lenient = com.fasterxml.jackson.annotation.OptBoolean.FALSE)
+    private java.time.LocalDate outputDate;
+    private String link;
+    private String organisation;
+    private String status;
+    private String scope;
+    @com.fasterxml.jackson.annotation.JsonFormat(shape = com.fasterxml.jackson.annotation.JsonFormat.Shape.STRING)
+    private java.math.BigDecimal amount;
+    private String currency;
+
+    public OutputRowsResponse(Long id, String output, String confirmation, Long outputQuantity, String output_description) {
+        this.id = id;
+        this.output = output;
+        this.confirmation = confirmation;
+        this.outputQuantity = outputQuantity;
+        this.output_description = output_description;
+    }
 }

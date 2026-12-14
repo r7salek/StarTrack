@@ -631,36 +631,9 @@
             </mat-grid-list>
             <br /><br /><br />
             <mat-toolbar color="primary" fxLayoutAlign="space-around center">
-              <span style="font-size: 24px">Output</span>
+              <span style="font-size: 24px">Knowledge outputs</span>
             </mat-toolbar>
-            <h2>Output</h2>
-            <dx-data-grid
-              id="gridContainer"
-              [dataSource]="dataSource"
-              [showBorders]="true"
-              [remoteOperations]="true"
-              [showRowLines]="true"
-              [rowAlternationEnabled]="true"
-              [height]="calculateGridHeight(dataSource.length)"
-            >
-              <dxi-column dataField="output" dataType="string"> </dxi-column>
-              <dxi-column
-                dataField="confirmation"
-                dataType="string"
-              ></dxi-column>
-              <dxi-column
-                dataField="outputQuantity"
-                caption="Output quantity"
-                dataType="string"
-              ></dxi-column>
-              <dxi-column
-                dataField="output_description"
-                caption="Output description"
-                dataType="string"
-              >
-              </dxi-column>
-              <dxo-scrolling mode="none"></dxo-scrolling>
-            </dx-data-grid>
+            <st-knowledge-outputs [records]="dataSource" [readOnly]="true"></st-knowledge-outputs>
             <mat-divider></mat-divider>
             <br />
             <h2>Acquired funding</h2>
@@ -747,50 +720,7 @@
             </div>
             <br />
             <mat-divider></mat-divider><br />
-            <mat-toolbar color="primary" fxLayoutAlign="space-around center">
-              <span style="font-size: 24px">OTR Team Member</span>
-            </mat-toolbar>
-            <dx-data-grid
-              id="gridContainer"
-              [dataSource]="otr"
-              [showBorders]="true"
-              [remoteOperations]="true"
-              [showRowLines]="true"
-              [rowAlternationEnabled]="true"
-              [height]="calculateGridHeight(otr.length)"
-            >
-              <dxi-column
-                dataField="otrTeamMember"
-                caption="OTR team member"
-                dataType="string"
-              >
-              </dxi-column>
-              <dxi-column
-                dataField="otrRole"
-                caption="OTR team member role"
-                dataType="string"
-              >
-              </dxi-column>
-              <dxi-column
-                dataField="otrFunding"
-                caption="OTR funding"
-                dataType="string"
-              >
-              </dxi-column>
-              <dxi-column
-                dataField="otrDate"
-                caption="OTR date"
-                dataType="date"
-                [format]="{ type: 'custom', formatter: customDateFormatter }"
-              >
-              </dxi-column>
-              <dxi-column
-                dataField="otrOtherInfo"
-                caption="OTR other info"
-                dataType="string"
-              >
-              </dxi-column>
-            </dx-data-grid>
+            <st-otr-involvement [records]="otr" [readOnly]="true"></st-otr-involvement>
           </mat-card>
           <mat-divider></mat-divider><br />
           <br />

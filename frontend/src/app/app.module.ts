@@ -31,6 +31,8 @@ import { UpdateProjectComponent } from './CreateProjectManagement/updateProject/
 import { UpdateProposalStatusComponent } from './CreateProjectManagement/UpdateProposalStatus/UpdateProposalStatus.component';
 import { UserService } from './services/user.service';
 import { SharedModule } from './Shared/Shared.module';
+import { KnowledgeOutputsComponent } from './Shared/knowledge-outputs.component';
+import { OtrInvolvementComponent } from './Shared/otr-involvement.component';
 import { ChangePasswordComponent } from './user/EditedUserProfile/changePassword/changePassword.component';
 import { EditedUserProfileComponent } from './user/EditedUserProfile/EditedUserProfile.component';
 import { UserComponent } from './user/user.component';
@@ -65,6 +67,8 @@ import { UserManagementComponent } from './userManagement/userManagement.compone
     HttpClientModule,
     CoreModule,
     SharedModule,
+    KnowledgeOutputsComponent,
+    OtrInvolvementComponent,
     DxButtonModule,
     BrowserModule,
     DxFormModule,

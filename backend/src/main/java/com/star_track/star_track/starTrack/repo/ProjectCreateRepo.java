@@ -105,7 +105,7 @@ public interface ProjectCreateRepo extends JpaRepository<ProjectCreate, Long> {
      * @param id The project ID.
      * @return List of `OutputRowsResponse` objects with group member details.
      */
-    @Query(value = "select DISTINCT new com.star_track.star_track.starTrack.dto.OutputRowsResponse(sr.id,sr.output,sr.confirmation,sr.outputQuantity,sr.output_description) from ProjectCreate sp JOIN sp.outputRows sr WHERE sp.id in (?1)")
+    @Query(value = "select DISTINCT new com.star_track.star_track.starTrack.dto.OutputRowsResponse(sr.id,sr.output,sr.confirmation,sr.outputQuantity,sr.output_description,sr.outputType,sr.title,sr.reference,sr.outputDate,sr.link,sr.organisation,sr.status,sr.scope,sr.amount,sr.currency) from ProjectCreate sp JOIN sp.outputRows sr WHERE sp.id in (?1)")
     List<OutputRowsResponse> findOutputRows(Long id);
 
     /**
@@ -151,7 +151,7 @@ public interface ProjectCreateRepo extends JpaRepository<ProjectCreate, Long> {
      * @param id The project ID.
      * @return List of `otrRowsResponse` objects with OTR details.
      */
-    @Query(value = "select DISTINCT new com.star_track.star_track.starTrack.dto.otrRowsResponse(sr1.id,sr1.otrTeamMember,sr1.otrRole,sr1.otrFunding,sr1.otrDate,sr1.otrOtherInfo) from ProjectCreate sp JOIN sp.otrRows sr1 WHERE sp.id in (?1)")
+    @Query(value = "select DISTINCT new com.star_track.star_track.starTrack.dto.otrRowsResponse(sr1.id,sr1.otrTeamMember,sr1.otrRole,sr1.otrFunding,sr1.otrDate,sr1.otrOtherInfo,sr1.involvementType,sr1.roles,sr1.roleOther,sr1.fundingSource,sr1.fundingSourceOther,sr1.fundingReference,sr1.allocatedAmount,sr1.currency,sr1.fte,sr1.involvementStartDate,sr1.involvementEndDate) from ProjectCreate sp JOIN sp.otrRows sr1 WHERE sp.id in (?1)")
     List<otrRowsResponse> findOTRRows(Long id);
 
     /**

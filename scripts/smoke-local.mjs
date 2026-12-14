@@ -54,6 +54,9 @@ let projectResponse = await expectOk(
 let projects = await projectResponse.json();
 
 if (!projects.some((project) => project.projectName === projectName)) {
+  if (process.env.STARTRACK_VERIFY_ONLY === 'true') {
+    throw new Error('Synthetic project disappeared after restart; refusing to recreate it');
+  }
   const project = {
     projectName,
     lastNamePI: 'Researcher',
@@ -79,18 +82,18 @@ if (!projects.some((project) => project.projectName === projectName)) {
     fundingUKRIMRCOther: '',
     fundingWellcomeTrust: '',
     fundingWellcomeTrustOther: '',
-    modality: [],
+    modality: ['Diagnostic'],
     modalityOther: '',
-    areaOfExpertise: [],
+    areaOfExpertise: ['Cancer'],
     areaOfExpertiseOther: '',
     readiness: 'Baseline',
     projectBackground: 'Synthetic local smoke test',
     briefDescription: 'Synthetic local smoke test',
     outputRows: [],
-    collaborationRows: [],
+    collaborationRows: [{ collaboration: 'None' }],
     externalAdvisorsRows: [],
     fundingRows: [],
-    fundingOverviewRows: [],
+    fundingOverviewRows: [{ fundingOverview: ['NIHR'], schemeOverview: 'i4i Connect' }],
     otrRows: [],
   };
 

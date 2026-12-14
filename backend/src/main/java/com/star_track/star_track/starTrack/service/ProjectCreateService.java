@@ -192,6 +192,16 @@ public class ProjectCreateService {
             sr.setConfirmation(val.getConfirmation());
             sr.setOutputQuantity(val.getOutputQuantity());
             sr.setOutput_description(val.getOutput_description());
+            sr.setOutputType(val.getOutputType());
+            sr.setTitle(val.getTitle());
+            sr.setReference(val.getReference());
+            sr.setOutputDate(val.getOutputDate());
+            sr.setLink(val.getLink());
+            sr.setOrganisation(val.getOrganisation());
+            sr.setStatus(val.getStatus());
+            sr.setScope(val.getScope());
+            sr.setAmount(val.getAmount());
+            sr.setCurrency(val.getCurrency());
             outputRows.add(sr);
         }
     // Get data for collaborations
@@ -284,6 +294,17 @@ public class ProjectCreateService {
             exa.setOtrFunding(val.getOtrFunding());
             exa.setOtrDate(val.getOtrDate());
             exa.setOtrOtherInfo(val.getOtrOtherInfo());
+            exa.setInvolvementType(val.getInvolvementType());
+            exa.setRoles(val.getRoles());
+            exa.setRoleOther(val.getRoleOther());
+            exa.setFundingSource(val.getFundingSource());
+            exa.setFundingSourceOther(val.getFundingSourceOther());
+            exa.setFundingReference(val.getFundingReference());
+            exa.setAllocatedAmount(val.getAllocatedAmount());
+            exa.setCurrency(val.getCurrency());
+            exa.setFte(val.getFte());
+            exa.setInvolvementStartDate(val.getInvolvementStartDate());
+            exa.setInvolvementEndDate(val.getInvolvementEndDate());
             otrRows.add(exa);
         }
 
@@ -425,6 +446,7 @@ public class ProjectCreateService {
     }
 
     public ProjectCreate create(ProjectCreateDTO dto) {
+        ProjectInputValidation.validate(dto, true);
         if (dto.getId() != null || dto.getExpectedVersion() != null) throw new ApiRequestException("New project cannot reference a version");
         User actor = actor();
         Project root = new Project();
@@ -445,8 +467,11 @@ public class ProjectCreateService {
                 throw new ProjectConflictException();
             }
         }
+        ProjectInputValidation.validate(dto, true);
         ProjectCreate next = buildSnapshot(dto);
-        if (dto.getApplyValue() == null) next.setApplyValue(latest(projectId).getApplyValue());
+        ProjectCreate previous = latest(projectId);
+        next.setFundingRows(copyRows(previous.getFundingRows(), FundingRows::new));
+        if (dto.getApplyValue() == null) next.setApplyValue(previous.getApplyValue());
         return saveVersion(root, next, expectedVersion + 1);
     }
 

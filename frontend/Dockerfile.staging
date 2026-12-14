@@ -1,0 +1,13 @@
+FROM node:18.20.8-bookworm-slim AS build
+WORKDIR /workspace
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY . ./
+ENV NG_BUILD_MAX_WORKERS=2
+RUN npm run build -- --configuration production
+
+FROM nginx:stable-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
+COPY nginx.staging.conf /etc/nginx/nginx.conf
+COPY --from=build /workspace/dist/StarTrack/ /srv/startrack/
+USER 101:101
+ENTRYPOINT ["nginx", "-g", "daemon off;"]

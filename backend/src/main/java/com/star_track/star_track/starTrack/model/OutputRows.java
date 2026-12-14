@@ -46,6 +46,23 @@ public class OutputRows {
     @JsonProperty("output_description") // Maps JSON property 'output_description' to this field
     @Column(name = "output_description", columnDefinition = "TEXT") // Maps this field to the 'output_description' column
     private String output_description;
+    @Column(name = "output_type")
+    private String outputType;
+    @Column(columnDefinition = "TEXT")
+    private String title;
+    private String reference;
+    @Column(name = "output_date")
+    private java.time.LocalDate outputDate;
+    @Column(columnDefinition = "TEXT")
+    private String link;
+    private String organisation;
+    private String status;
+    private String scope;
+    @Column(precision = 19, scale = 2)
+    @com.fasterxml.jackson.annotation.JsonFormat(shape = com.fasterxml.jackson.annotation.JsonFormat.Shape.STRING)
+    private java.math.BigDecimal amount;
+    @Column(length = 3)
+    private String currency;
 
     @ManyToMany(
             fetch = FetchType.LAZY,  // Uses lazy loading for performance optimization
