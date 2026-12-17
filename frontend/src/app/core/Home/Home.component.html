@@ -6,10 +6,10 @@
       <p class="intro-description">A shared record of research projects, the people behind them, and their progress towards translational impact.</p>
       <p>Bring project details, collaborations and funding together. Keep a clear history as the work develops.</p>
       <div class="landing-actions">
-        <a class="st-button st-button-primary" routerLink="/register">Request an account <span aria-hidden="true">↗</span></a>
+        <a *ngIf="session?.mode === 'local'" class="st-button st-button-primary" routerLink="/register" >Request an account <span aria-hidden="true">↗</span></a>
         <a class="st-button st-button-secondary" routerLink="/login">Sign in</a>
       </div>
-      <p class="access-note">New accounts need administrator approval before sign-in.</p>
+      <p *ngIf="session?.mode === 'local'" class="access-note" >New accounts need administrator approval before sign-in.</p>
     </div>
     <figure class="preview" aria-labelledby="preview-title" aria-describedby="preview-description">
       <div class="preview-heading"><h2 id="preview-title">Your project overview</h2><span>Illustrative preview</span></div>
@@ -32,7 +32,7 @@
       <div><dt>A history you can follow</dt><dd>Review recorded versions as projects change, with earlier information retained.</dd></div>
     </dl>
   </section>
-  <section class="getting-started" aria-labelledby="start-title">
+  <section *ngIf="session?.mode === 'local'" class="getting-started"  aria-labelledby="start-title">
     <h2 id="start-title">New to StarTrack?</h2>
     <p>Request an account using your email address. Once an administrator activates it, sign in to explore the shared projects or create your first project. You’ll be guided through the information to provide.</p>
     <a routerLink="/register">Request access <span aria-hidden="true">→</span></a>

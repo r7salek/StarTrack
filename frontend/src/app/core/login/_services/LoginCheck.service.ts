@@ -12,7 +12,7 @@ export class LoginCheck implements CanActivate {
   canActivate(): boolean {
     const user = this.token.getUser();
     const roles = Array.isArray(user?.roles) ? user.roles : [];
-    if (this.token.getToken() && roles.length > 0) return true;
+    if (roles.length > 0) return true;
     this.router.navigate(['/home']);
     return false;
   }

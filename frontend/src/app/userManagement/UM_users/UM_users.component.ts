@@ -1,3 +1,5 @@
+import { TokenStorageService } from '../../core/login/_services/token-storage.service';
+import { ROLE_LABELS } from '../../models/role';
 import { UM_HelperService } from './../helper_services/UM_Helper.service';
 import { Component, OnInit, ViewChild } from '@angular/core';
 import { MatDialog, MatDialogConfig, MatDialogRef } from '@angular/material/dialog';
@@ -16,6 +18,7 @@ import { UpdateUserComponent } from '../UpdateUser/UpdateUser.component';
   styleUrls: ['./UM_users.component.scss']
 })
 export class UM_usersComponent implements OnInit {
+  readonly roleLabels = ROLE_LABELS;
   isLoading = false;
   error = '';
 
@@ -46,7 +49,8 @@ export class UM_usersComponent implements OnInit {
     private userService: UserService, // Service responsible for API data from database
     public notificationService: NotificationService, // Service contains logic of notification
     private dialog: MatDialog, // Dialog box
-    public um_HelperService: UM_HelperService // Helper service class for user management
+    public um_HelperService: UM_HelperService,
+    private session?: TokenStorageService
   ) {}
 
   ngOnInit() {
@@ -76,21 +80,12 @@ export class UM_usersComponent implements OnInit {
     const filterValue = (event.target as HTMLInputElement).value;
     this.dataSource2.filter = filterValue.trim().toLowerCase();
   }
-  // Open Dialog box for user role modification
-  onEdit(row: any) {
-    if (row.role && typeof row.role === 'string') {
-      // Check if row.role contains a comma
-      if (row.role.includes(',')) {
-        // Split 'row.role' into an array using the comma as the delimiter
-        row.role = row.role.split(',').map((role: string) => role.trim());
-      } else {
-        // If there is no comma, convert row.role to a single-element array
-        row.role = [row.role.trim()];
-      }
-    } else if (!Array.isArray(row.role)) {
-      // If row.role is not a string or an array, convert it to an empty array
-      row.role = [];
-    }
+  isSelf(row: UserData): boolean {
+    return String(row.id) === String(this.session?.getUser()?.id);
+  }
+
+  onEdit(row: UserData) {
+    if (this.isSelf(row)) return;
     this.userService.populateForm(row);
     const dialogConfig = new MatDialogConfig();
     dialogConfig.disableClose = true;

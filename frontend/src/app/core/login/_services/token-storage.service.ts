@@ -1,30 +1,89 @@
-/** Token class to get the values of user session storage for login purpose */
-import { Injectable } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Injectable, Optional } from '@angular/core';
 import { Router } from '@angular/router';
+import { firstValueFrom, timeout } from 'rxjs';
+import { environment } from 'src/environments/environment';
+
 const TOKEN_KEY = 'auth-token';
 const USER_KEY = 'auth-user';
+const SESSION_URL = environment.apiBaseUrl + '/api/session';
 
-@Injectable({
-  providedIn: 'root',
-})
+type Session = { mode: 'local' } | { mode: 'cambridge', user: unknown, csrfToken: string };
+
+function validUser(user: any): boolean {
+  if (!user || typeof user !== 'object' || Array.isArray(user)) return false;
+  const validId = typeof user.id === 'string'
+    ? /^[1-9][0-9]*$/.test(user.id)
+    : Number.isSafeInteger(user.id) && user.id > 0;
+  return validId && Array.isArray(user.roles) && user.roles.length > 0
+    && user.roles.every((role: unknown) =>
+      role === 'ROLE_USER' || role === 'ROLE_ADMIN' || role === 'ROLE_REVIEWER');
+}
+
+@Injectable({ providedIn: 'root' })
 export class TokenStorageService {
-  constructor(private _router: Router) {}
-  // Clear the session
+  mode: 'local' | 'cambridge' | 'unavailable' = 'local';
+  private identity: unknown = null;
+  csrfToken = '';
+
+  constructor(private _router: Router, @Optional() private http?: HttpClient) {}
+
+  // APP_INITIALIZER completes before any component or navigation guard runs.
+  async initialize(): Promise<void> {
+    this.mode = 'unavailable';
+    this.identity = null;
+    this.csrfToken = '';
+    if (!this.http) return;
+    try {
+      const session = await firstValueFrom(this.http.get<Session>(SESSION_URL).pipe(timeout(15000)));
+      if (session.mode === 'local') {
+        this.mode = 'local';
+        return;
+      }
+      if (session.mode === 'cambridge' && typeof session.csrfToken === 'string'
+          && session.csrfToken.trim() && (session.user === null || validUser(session.user))) {
+        this.identity = session.user;
+        this.csrfToken = session.csrfToken;
+        this.mode = 'cambridge';
+      }
+    } catch {
+      // A failed discovery request must never fall back to a stored bearer token.
+    }
+    this.clearLocal();
+  }
+
+  private clearLocal(): void {
+    try {
+      sessionStorage.removeItem(TOKEN_KEY);
+      sessionStorage.removeItem(USER_KEY);
+    } catch { /* Storage may be unavailable. Cambridge sessions do not require it. */ }
+  }
+
+  async logout(): Promise<void> {
+    if (this.mode === 'cambridge') {
+      if (!this.http) throw new Error('Session unavailable');
+      await firstValueFrom(this.http.post(SESSION_URL + '/logout', null, { responseType: 'text' }).pipe(timeout(15000)));
+    }
+    this.signOut();
+  }
+
   signOut(): void {
-    window.sessionStorage.clear();
+    this.clearLocal();
+    this.identity = null;
+    this.csrfToken = '';
     this._router.navigate(['home']).then(navigated => {
-      // A cancelled draft guard must not be bypassed by a page reload.
       if (navigated) this.reloadPage();
     });
   }
+
   private reloadPage(): void { window.location.reload(); }
-  // Save Token values
-  public saveToken(token: string): void {
-    window.sessionStorage.removeItem(TOKEN_KEY);
-    window.sessionStorage.setItem(TOKEN_KEY, token);
+
+  saveToken(token: string): void {
+    if (this.mode === 'local') sessionStorage.setItem(TOKEN_KEY, token);
   }
-  // get current token value information
-  public getToken(): string | null {
+
+  getToken(): string | null {
+    if (this.mode !== 'local') return null;
     try {
       const token = sessionStorage.getItem(TOKEN_KEY)?.trim();
       return token && token !== 'null' && token !== 'undefined' ? token : null;
@@ -32,26 +91,17 @@ export class TokenStorageService {
       return null;
     }
   }
-  // save current user value into session storage
-  public saveUser(user: any): void {
-    window.sessionStorage.removeItem(USER_KEY);
-    window.sessionStorage.setItem(USER_KEY, JSON.stringify(user));
-  }
-  // Get current user
-  public getUser(): any | null {
-    try {
-      const storedUser = sessionStorage.getItem(USER_KEY);
-      if (!storedUser) return null;
-      const user = JSON.parse(storedUser);
-      if (!user || typeof user !== 'object' || Array.isArray(user)) return null;
 
-      // The API returns IDs as strings; older stored sessions may contain numbers.
-      const validId = typeof user.id === 'string'
-        ? /^[1-9][0-9]*$/.test(user.id)
-        : Number.isSafeInteger(user.id) && user.id > 0;
-      const validRoles = Array.isArray(user.roles) && user.roles.length > 0
-        && user.roles.every((role: unknown) => role === 'ROLE_USER' || role === 'ROLE_ADMIN');
-      return validId && validRoles ? user : null;
+  saveUser(user: any): void {
+    if (this.mode === 'local') sessionStorage.setItem(USER_KEY, JSON.stringify(user));
+  }
+
+  getUser(): any | null {
+    if (this.mode === 'cambridge') return this.identity;
+    if (!this.getToken()) return null;
+    try {
+      const user = JSON.parse(sessionStorage.getItem(USER_KEY) || 'null');
+      return validUser(user) ? user : null;
     } catch {
       return null;
     }

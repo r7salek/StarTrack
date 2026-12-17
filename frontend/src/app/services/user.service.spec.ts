@@ -66,4 +66,22 @@ describe('UserService HTTP contracts', () => {
     expect(request.request.body).toBe(password);
     request.flush(password);
   });
+
+  it('deactivates without rejecting the account', () => {
+    service.deactivateUser('reviewer@startrack.test').subscribe();
+    const request = http.expectOne(
+      `${environment.apiBaseUrl}/sybeUser/deactivate/reviewer%40startrack.test`
+    );
+    expect(request.request.method).toBe('PUT');
+    request.flush(null);
+  });
+
+  it('assigns the OTR Reviewer role', () => {
+    service.updateUserRole('reviewer@startrack.test', 'ROLE_REVIEWER').subscribe();
+    const request = http.expectOne(
+      `${environment.apiBaseUrl}/sybeUser/roleUpdate/reviewer@startrack.test/ROLE_REVIEWER`
+    );
+    expect(request.request.method).toBe('PUT');
+    request.flush({});
+  });
 });

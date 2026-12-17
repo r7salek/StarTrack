@@ -1,6 +1,14 @@
 <section class="st-account" aria-labelledby="login-title">
   <h1 id="login-title">Sign in to StarTrack</h1>
   <p>Access your shared research project workspace.</p>
+  <p *ngIf="tokenStorage.mode === 'unavailable'" class="st-error" role="alert">
+    StarTrack could not check your session. Reload the page to try again.
+  </p>
+  <div *ngIf="tokenStorage.mode === 'cambridge' && !isLoggedIn">
+    <p *ngIf="errorMessage" role="alert" class="st-error">{{ errorMessage }}</p>
+    <a class="st-button st-button-primary" href="/backend/oauth2/authorization/cambridge">Sign in with University of Cambridge</a>
+  </div>
+  <ng-container *ngIf="tokenStorage.mode === 'local' || isLoggedIn">
   <form stFocusInvalid *ngIf="!isLoggedIn; else signedIn" name="form" (ngSubmit)="f.form.valid && onSubmit()" #f="ngForm" novalidate>
     <mat-form-field appearance="outline">
       <mat-label>Email</mat-label>
@@ -20,5 +28,6 @@
     </div>
   </form>
   <ng-template #signedIn><p>You are already signed in.</p><a routerLink="/projects">Go to projects</a></ng-template>
-  <p class="account-help">New to StarTrack? <a routerLink="/register" (click)="dialogRef?.close()">Request an account</a>. An administrator must activate your account before you can sign in.</p>
+  </ng-container>
+  <p *ngIf="tokenStorage.mode === 'local'" class="account-help">New to StarTrack? <a routerLink="/register" (click)="dialogRef?.close()">Request an account</a>. An administrator must activate your account before you can sign in.</p>
 </section>

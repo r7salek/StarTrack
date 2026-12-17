@@ -15,7 +15,7 @@
       </ng-container>
       <ng-template #publicNavigation>
         <a routerLink="/login" routerLinkActive="active" ariaCurrentWhenActive="page">Sign in</a>
-        <a class="st-button st-button-primary" routerLink="/register">Register</a>
+        <a class="st-button st-button-primary" *ngIf="tokenStorageService.mode === 'local'" routerLink="/register" >Register</a>
       </ng-template>
     </div>
   </nav>

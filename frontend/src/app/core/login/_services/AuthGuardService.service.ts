@@ -14,7 +14,7 @@ export class AuthGuard implements CanActivate {
   canActivate(): boolean {
     const user = this.token.getUser();
     const roles = Array.isArray(user?.roles) ? user.roles : [];
-    if (this.token.getToken() && roles.includes('ROLE_USER')) return true;
+    if (roles.includes('ROLE_USER')) return true;
     this.router.navigate(['/login']);
     return false;
   }

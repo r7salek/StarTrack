@@ -6,11 +6,13 @@ import com.star_track.star_track.starTrack.dto.*;
 import com.star_track.star_track.starTrack.model.Role;
 import com.star_track.star_track.starTrack.model.User;
 import com.star_track.star_track.starTrack.registration.controller.AuthController;
+import com.star_track.star_track.starTrack.registration.controller.SessionController;
 import com.star_track.star_track.starTrack.registration.controller.UserController;
 import com.star_track.star_track.starTrack.registration.dto.*;
 import com.star_track.star_track.starTrack.resource.ProjectCreateResource;
 import com.star_track.star_track.starTrack.resource.RoleResource;
 import com.star_track.star_track.starTrack.resource.UserResource;
+import com.star_track.star_track.starTrack.resource.ReviewerResource;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
@@ -50,10 +52,10 @@ class ApiContractTests {
             + "fundingOverviewStartDate fundingOverviewEndDate aimsOverview grantNumberOverview worktribeNumberOverview";
 
     @Test
-    void retainsAllThirtyFourMethodAndPathContracts() {
+    void retainsAccountAndProjectContracts() {
         Set<String> actual = new TreeSet<>();
-        for (Class<?> controller : Arrays.asList(AuthController.class, UserController.class,
-                UserResource.class, RoleResource.class, ProjectCreateResource.class)) {
+        for (Class<?> controller : Arrays.asList(AuthController.class, UserController.class, SessionController.class,
+                UserResource.class, ReviewerResource.class, RoleResource.class, ProjectCreateResource.class)) {
             RequestMapping base = controller.getAnnotation(RequestMapping.class);
             for (Method method : controller.getDeclaredMethods()) {
                 RequestMapping mapping = AnnotatedElementUtils.findMergedAnnotation(method, RequestMapping.class);
@@ -61,7 +63,7 @@ class ApiContractTests {
                 assertEquals(1, mapping.method().length, method.getName());
                 for (String suffix : mapping.value()) {
                     for (RequestMethod verb : mapping.method()) {
-                        assertTrue(actual.add(verb + " " + base.value()[0] + suffix), "Duplicate route");
+                        assertTrue(actual.add(verb + " " + (base == null ? "" : base.value()[0]) + suffix), "Duplicate route");
                     }
                 }
             }
@@ -69,6 +71,7 @@ class ApiContractTests {
         Set<String> expected = new TreeSet<>(Arrays.asList(
                 "POST /api/auth/signin", "POST /api/auth/signup", "GET /api/all", "GET /api/user/me",
                 "GET /api/user", "GET /api/admin", "GET /sybeUser/all", "GET /sybeUser/{id}",
+                "GET /api/session", "GET /api/reviewer/access", "PUT /sybeUser/deactivate/{email}",
                 "GET /sybeUser/userData", "DELETE /sybeUser/delete/{email}", "PUT /sybeUser/activate/{email}",
                 "PUT /sybeUser/roleUpdate/{email}/{role}", "POST /sybeUser/passwordUpdate/{id}",
                 "POST /sybeUser/profileUpdate/{id}", "PUT /sybeUser/deleteRequest/{email}",
@@ -81,7 +84,7 @@ class ApiContractTests {
                 "GET /projectCreate/allSubcontractor/{id}", "GET /projectCreate/allPPI/{id}",
                 "GET /projectCreate/allOTR/{id}", "GET /projectCreate/allFunding/{id}",
                 "GET /projectCreate/allFundingOverview/{id}"));
-        assertEquals(34, actual.size());
+        assertEquals(37, actual.size());
         assertEquals(expected, actual);
     }
 
@@ -97,7 +100,7 @@ class ApiContractTests {
         assertFields(new SignUpRequest(null, "Synthetic", "User", "user@startrack.test", "synthetic", SocialProvider.LOCAL),
                 "userID providerUserId firstName lastName email socialProvider password matchingPassword");
         assertFields(new UserManagementResponse(),
-                "id firstName lastName email createdDate modifiedDate enabled delete role_id role");
+                "id firstName lastName email createdDate modifiedDate enabled delete role_id role provider");
         assertFields(new UserPasswordResponse(), "password");
         assertFields(new TimeSlotData(), "description");
     }

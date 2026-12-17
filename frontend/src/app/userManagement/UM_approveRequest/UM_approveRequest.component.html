@@ -1,11 +1,11 @@
 <div class="container">
-  <p *ngIf="isLoading" role="status">Loading pending accounts…</p>
+  <p *ngIf="isLoading" role="status">Loading inactive accounts…</p>
   <div *ngIf="error" role="alert"><p>{{ error }}</p><button mat-stroked-button type="button" (click)="getUserApprovalData()">Try again</button></div>
   <div class="example-container" [hidden]="isLoading || !!error">
     <mat-card appearance="outlined" fxFlexAlign="stretch">
       <div>
         <mat-form-field class="header">
-          <mat-label>Search pending accounts</mat-label>
+          <mat-label>Search inactive accounts</mat-label>
           <input matInput (keyup)="applyFilter1($event)" placeholder="Search.." #input>
         </mat-form-field>
 
@@ -32,10 +32,10 @@
           </ng-container>
 
           <ng-container matColumnDef="accept">
-            <th mat-mdc-header-cell *matHeaderCellDef mat-sort-header> Accept</th>
+            <th mat-mdc-header-cell *matHeaderCellDef mat-sort-header> Activate</th>
             <td mat-mdc-cell *matCellDef="let row2">
               <button mat-raised-button color="primary" type="button"
-                (click)="um_HelperService.onUpdateUser(row2?.email)" [attr.aria-label]="'Approve account for ' + row2.email" matTooltip="Accept user Account request">
+                (click)="um_HelperService.onUpdateUser(row2?.email)" [attr.aria-label]="'Activate account for ' + row2.email" matTooltip="Activate account">
                 <mat-icon>done</mat-icon>
               </button>
             </td>
@@ -44,7 +44,7 @@
           <ng-container matColumnDef="deny">
             <th mat-mdc-header-cell *matHeaderCellDef mat-sort-header> Reject </th>
             <td mat-mdc-cell *matCellDef="let row2">
-              <button mat-raised-button type="button" color="accent"
+              <button mat-raised-button type="button" color="accent" *ngIf="row2.provider?.toLowerCase() !== 'cambridge'"
                 (click)="rejectAccount(row2.email)" [attr.aria-label]="'Reject account for ' + row2.email" matTooltip="Reject account request">
                 <mat-icon>delete_outline</mat-icon>
               </button>
@@ -55,7 +55,7 @@
           <tr mat-row *matRowDef="let row2; columns: displayedColumns1;"></tr>
 
           <tr class="mat-row" *matNoDataRow>
-            <td class="mat-mdc-cell" colspan="6">{{ input.value ? 'No accounts match your search.' : 'No accounts are awaiting approval.' }}</td>
+            <td class="mat-mdc-cell" colspan="6">{{ input.value ? 'No accounts match your search.' : 'No inactive accounts.' }}</td>
           </tr>
         </table>
         <mat-paginator #TableOnePaginator="matPaginator" [pageSizeOptions]="[5, 10, 20]" showFirstLastButtons>

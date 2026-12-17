@@ -17,6 +17,7 @@ import com.star_track.star_track.starTrack.registration.exception.ResourceNotFou
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.security.access.AccessDeniedException;
 
 import jakarta.transaction.Transactional;
 import java.util.*;
@@ -64,6 +65,7 @@ public class UserService {
      */
     public User deleteUser(String email) {
         User user = requireUserByEmail(email);
+        requireLocalAccount(user);
         user.setEnabled(false);
         user.setDelete(true);
         user.setModifiedDate(new Date());
@@ -79,6 +81,7 @@ public class UserService {
      */
     public User activateUser(String email) {
         User user = requireUserByEmail(email);
+        user.setDelete(false);
         user.setEnabled(true);
         user.setModifiedDate(new Date());
         return userRepo.save(user);
@@ -93,16 +96,12 @@ public class UserService {
      */
     public User updateUserRole(String email, ArrayList<String> roles) {
         User user = requireUserByEmail(email);
-        if (roles == null || roles.isEmpty()) {
-            throw new ApiRequestException("A valid role is required");
+        if (roles == null || roles.size() != 1 || roles.get(0) == null || !Role.ACCOUNT_ROLES.contains(roles.get(0))) {
+            throw new ApiRequestException("Select one supported account role");
         }
-        HashSet<Role> userRoles = new HashSet<>();
-        // Resolve every role before changing any managed account field.
-        for (String roleName : roles) {
-            Role role = roleName == null ? null : roleRepository.findByName(roleName);
-            if (role == null) throw new ApiRequestException("Unknown role");
-            userRoles.add(role);
-        }
+        Set<Role> userRoles = new HashSet<>();
+        userRoles.add(requireRole(Role.ROLE_USER));
+        if (!Role.ROLE_USER.equals(roles.get(0))) userRoles.add(requireRole(roles.get(0)));
         user.setModifiedDate(new Date());
         user.setRoles(userRoles);
         return userRepo.save(user);
@@ -117,6 +116,7 @@ public class UserService {
      */
     public User updateUserProfile(Long id, UserManagementResponse user) {
         User existingUser = findUserDataById(id);
+        requireLocalAccount(existingUser);
         existingUser.setModifiedDate(new Date());
         existingUser.setFirstName(user.getFirstName());
         existingUser.setLastName(user.getLastName());
@@ -133,6 +133,7 @@ public class UserService {
      */
     public User updateUserPassword(Long id, UserPasswordResponse user) {
         User existingUser = findUserDataById(id);
+        requireLocalAccount(existingUser);
         existingUser.setModifiedDate(new Date());
         existingUser.setPassword(passwordEncoder.encode(user.getPassword()));
         return userRepo.save(existingUser);
@@ -146,6 +147,7 @@ public class UserService {
      */
     public User deleteUserRequest(Long id) {
         User user = findUserDataById(id);
+        requireLocalAccount(user);
         user.setDelete(true);
         user.setModifiedDate(new Date());
         return userRepo.save(user);
@@ -156,26 +158,41 @@ public class UserService {
                 .orElseThrow(() -> new ResourceNotFoundException("User", "email", email));
     }
 
-    /**
-     * Retrieve user management data with merged roles.
-     *
-     * @return List of `UserManagementResponse` with user details and roles.
-     */
-    public List<UserManagementResponse> getuserManagementData() {
-        List<UserManagementResponse> userResponses = userRepo.userManagement();
-        Map<Long, UserManagementResponse> userMap = new HashMap<>();
+    private Role requireRole(String name) {
+        Role role = roleRepository.findByName(name);
+        if (role == null) throw new ApiRequestException("Unknown role");
+        return role;
+    }
 
-        // Merge roles for users with the same ID
-        for (UserManagementResponse user : userResponses) {
-            if (userMap.containsKey(user.getId())) {
-                UserManagementResponse existingUser = userMap.get(user.getId());
-                existingUser.setRole(existingUser.getRole() + ", " + user.getRole());
-            } else {
-                userMap.put(user.getId(), user);
-            }
+    private static void requireLocalAccount(User user) {
+        if ("cambridge".equalsIgnoreCase(user.getProvider())) {
+            throw new AccessDeniedException("University identities cannot be changed locally");
         }
+    }
 
-        // Extract merged users from the map
-        return new ArrayList<>(userMap.values());
+    public User deactivateUser(String email) {
+        User user = requireUserByEmail(email);
+        user.setEnabled(false);
+        user.setModifiedDate(new Date());
+        return userRepo.save(user);
+    }
+
+    // Keep the displayed role and its ID together when an account also has base access.
+    public List<UserManagementResponse> getuserManagementData() {
+        Map<Long, UserManagementResponse> accounts = new LinkedHashMap<>();
+        for (UserManagementResponse row : userRepo.userManagement()) {
+            accounts.merge(row.getId(), row, (current, next) ->
+                    rank(next.getRole()) > rank(current.getRole()) ? next : current);
+        }
+        return new ArrayList<>(accounts.values());
+    }
+
+    private static int rank(String role) {
+        return switch (role) {
+            case Role.ROLE_ADMIN -> 3;
+            case Role.ROLE_REVIEWER -> 2;
+            case Role.ROLE_USER -> 1;
+            default -> 0;
+        };
     }
 }

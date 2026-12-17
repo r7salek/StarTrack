@@ -1,0 +1,11 @@
+# Optional overlay for the dedicated HTTPS staging host. Load after compose.staging.yaml.
+services:
+  backend:
+    environment:
+      STARTRACK_CAMBRIDGE_ENABLED: "true"
+      STARTRACK_CAMBRIDGE_ORIGIN: ${STARTRACK_CAMBRIDGE_ORIGIN:?Set the HTTPS site origin without a trailing slash}
+      STARTRACK_CORS_ALLOWED_ORIGINS: ${STARTRACK_CAMBRIDGE_ORIGIN:?Missing origin}
+      STARTRACK_CAMBRIDGE_TENANT: ${STARTRACK_CAMBRIDGE_TENANT:?Missing University tenant ID}
+      STARTRACK_CAMBRIDGE_CLIENT_ID: ${STARTRACK_CAMBRIDGE_CLIENT_ID:?Missing web application ID}
+      STARTRACK_CAMBRIDGE_CLIENT_SECRET: ${STARTRACK_CAMBRIDGE_CLIENT_SECRET:?Missing client secret}
+      STARTRACK_CAMBRIDGE_GROUP_ID: ${STARTRACK_CAMBRIDGE_GROUP_ID:?Missing approved Entra group object ID}

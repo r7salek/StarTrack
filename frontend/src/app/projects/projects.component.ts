@@ -47,7 +47,7 @@ export class ProjectsComponent implements OnInit, OnDestroy {
     private dialog: MatDialog, private notifications: NotificationService, private router: Router) {}
 
   get isAdmin(): boolean {
-    return !!this.storage.getToken() && !!this.storage.getUser()?.roles.includes('ROLE_ADMIN');
+    return !!this.storage.getUser()?.roles.includes('ROLE_ADMIN');
   }
   get pages(): number { return Math.max(1, Math.ceil(this.filtered.length / this.pageSize)); }
   get visibleProjects(): newProjectResponse[] { return this.filtered.slice(this.page * this.pageSize, (this.page + 1) * this.pageSize); }

@@ -8,6 +8,7 @@ import com.star_track.star_track.starTrack.repo.RoleRepo;
 import com.star_track.star_track.starTrack.resource.ProjectCreateResource;
 import com.star_track.star_track.starTrack.resource.RoleResource;
 import com.star_track.star_track.starTrack.resource.UserResource;
+import com.star_track.star_track.starTrack.resource.ReviewerResource;
 import com.star_track.star_track.starTrack.service.ProjectCreateService;
 import com.star_track.star_track.starTrack.service.RoleService;
 import com.star_track.star_track.starTrack.service.UserService;
@@ -51,8 +52,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest({UserResource.class, RoleResource.class, ProjectCreateResource.class})
+@WebMvcTest({ReviewerResource.class, UserResource.class, RoleResource.class, ProjectCreateResource.class})
 @ContextConfiguration(classes = {
+        ReviewerResource.class,
         UserResource.class,
         RoleResource.class,
         ProjectCreateResource.class,
@@ -90,6 +92,37 @@ class AccountSecurityTests {
     void oauthAuthorizationIsNotPublicInBearerTokenBaseline() throws Exception {
         mockMvc.perform(get("/oauth2/authorization/google"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void reviewerAccessIsSeparateFromUserAdministration() throws Exception {
+        String access = "/api/reviewer/access";
+        var reviewer = authenticationFor(8L, "reviewer@startrack.test", "ROLE_USER", "ROLE_REVIEWER");
+        mockMvc.perform(get(access)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get(access).with(authentication(userAuthentication(7L)))).andExpect(status().isForbidden());
+        mockMvc.perform(get(access).with(authentication(reviewer))).andExpect(status().isNoContent());
+        mockMvc.perform(get(access).with(authentication(adminAuthentication(1L)))).andExpect(status().isNoContent());
+        mockMvc.perform(get("/sybeUser/userData").with(authentication(reviewer))).andExpect(status().isForbidden());
+        mockMvc.perform(put("/sybeUser/deactivate/other@startrack.test").with(authentication(reviewer)).with(csrf()))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(put("/sybeUser/roleUpdate/other@startrack.test/ROLE_ADMIN")
+                .with(authentication(reviewer)).with(csrf())).andExpect(status().isForbidden());
+        verifyNoInteractions(userService);
+    }
+
+    @Test
+    void administratorsCanDeactivateOthersButCannotRevokeTheirOwnAccess() throws Exception {
+        var admin = adminAuthentication(1L);
+        mockMvc.perform(put("/sybeUser/deactivate/admin@startrack.test").with(authentication(admin)).with(csrf()))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(delete("/sybeUser/delete/admin@startrack.test").with(authentication(admin)).with(csrf()))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(put("/sybeUser/roleUpdate/admin@startrack.test/ROLE_USER")
+                .with(authentication(admin)).with(csrf())).andExpect(status().isForbidden());
+        verifyNoInteractions(userService);
+        mockMvc.perform(put("/sybeUser/deactivate/other@startrack.test").with(authentication(admin)).with(csrf()))
+                .andExpect(status().isOk());
+        verify(userService).deactivateUser("other@startrack.test");
     }
 
     @Test

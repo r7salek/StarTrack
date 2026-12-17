@@ -5,7 +5,7 @@ import { NotificationService } from '../../services/notification.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatDialogRef } from '@angular/material/dialog';
 import { Router } from '@angular/router';
-import { Role } from '../../models/role';
+import { ROLE_LABELS } from '../../models/role';
 import { RoleService } from '../../services/Role.service';
 
 @Component({
@@ -14,6 +14,7 @@ import { RoleService } from '../../services/Role.service';
   styleUrls: ['./UpdateUser.component.scss']
 })
 export class UpdateUserComponent implements OnInit {
+  readonly roleLabels = ROLE_LABELS;
   isSaving = false;
   isLoading = true;
   error = '';
@@ -34,7 +35,7 @@ export class UpdateUserComponent implements OnInit {
       (res1) => {
         this.isLoading = false;
         if (!!res1) {
-          this.roleList = res1;
+          this.roleList = res1.filter(item => Object.prototype.hasOwnProperty.call(ROLE_LABELS, item.description));
         }
       },
       (error: HttpErrorResponse) => {
@@ -57,7 +58,7 @@ export class UpdateUserComponent implements OnInit {
     );
   }
   // Method responsible for get the data for selected user and get this data into form
-  public onUpdateUserRole(email: string, role: string[]): void {
+  public onUpdateUserRole(email: string, role: string): void {
     if (this.isSaving || this.isLoading) return;
     this.service.form.markAllAsTouched();
     if(this.service.form.valid){

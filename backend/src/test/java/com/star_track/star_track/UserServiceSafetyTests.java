@@ -11,6 +11,7 @@ import com.star_track.star_track.starTrack.repo.UserRepo;
 import com.star_track.star_track.starTrack.service.UserService;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.ArrayList;
@@ -115,6 +116,56 @@ class UserServiceSafetyTests {
         assertFalse(account.isDelete());
         assertSame(originalRoles, account.getRoles());
         assertEquals("synthetic-hash", account.getPassword());
+    }
+
+    @Test void rolesRetainBaseAccessAndReplaceRatherThanAccumulatePrivileges() {
+        User account = account();
+        when(users.findByEmail(account.getEmail())).thenReturn(account);
+        Role base = new Role(Role.ROLE_USER);
+        Role admin = new Role(Role.ROLE_ADMIN);
+        Role reviewer = new Role(Role.ROLE_REVIEWER);
+        for (Role role : List.of(base, admin, reviewer)) when(roles.findByName(role.getName())).thenReturn(role);
+        service.updateUserRole(account.getEmail(), new ArrayList<>(List.of(Role.ROLE_ADMIN)));
+        assertEquals(Set.of(base, admin), account.getRoles());
+        service.updateUserRole(account.getEmail(), new ArrayList<>(List.of(Role.ROLE_REVIEWER)));
+        assertEquals(Set.of(base, reviewer), account.getRoles());
+        service.updateUserRole(account.getEmail(), new ArrayList<>(List.of(Role.ROLE_USER)));
+        assertEquals(Set.of(base), account.getRoles());
+        assertThrows(ApiRequestException.class, () -> service.updateUserRole(account.getEmail(),
+                new ArrayList<>(List.of("ROLE_OTHER"))));
+        verify(roles, never()).findByName("ROLE_OTHER");
+    }
+
+    @Test void managedAccountsCanBeSuspendedAndReactivatedButNotDeletedOrRewritten() {
+        User account = account();
+        account.setProvider("cambridge");
+        account.setEnabled(true);
+        when(users.findByEmail(account.getEmail())).thenReturn(account);
+        when(users.findDataById(7L)).thenReturn(Optional.of(account));
+        assertThrows(AccessDeniedException.class, () -> service.deleteUser(account.getEmail()));
+        assertThrows(AccessDeniedException.class, () -> service.deleteUserRequest(7L));
+        assertThrows(AccessDeniedException.class, () -> service.updateUserProfile(7L, new UserManagementResponse()));
+        assertThrows(AccessDeniedException.class, () -> service.updateUserPassword(7L, new UserPasswordResponse("synthetic")));
+        verify(users, never()).save(any());
+        verifyNoInteractions(encoder);
+        service.deactivateUser(account.getEmail());
+        assertFalse(account.isEnabled());
+        assertFalse(account.isDelete());
+        service.activateUser(account.getEmail());
+        assertTrue(account.isEnabled());
+    }
+
+    @Test void managementShowsTheHighestRoleAndCorrespondingId() {
+        var base = new UserManagementResponse();
+        base.setId(1L);
+        base.setRole(Role.ROLE_USER);
+        var reviewer = new UserManagementResponse();
+        reviewer.setId(1L);
+        reviewer.setRole(Role.ROLE_REVIEWER);
+        reviewer.setRole_id(3L);
+        when(users.userManagement()).thenReturn(List.of(reviewer, base), List.of(base, reviewer));
+        assertEquals(List.of(reviewer), service.getuserManagementData());
+        assertEquals(List.of(reviewer), service.getuserManagementData());
     }
 
     private User account() {

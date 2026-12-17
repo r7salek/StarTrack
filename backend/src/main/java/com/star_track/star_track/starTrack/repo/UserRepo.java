@@ -55,12 +55,16 @@ public interface UserRepo extends JpaRepository<User, Long> {
      */
     boolean existsByEmail(String email);
 
+    boolean existsByEmailIgnoreCase(String email);
+
+    User findByProviderAndProviderUserId(String provider, String providerUserId);
+
     /**
      * Retrieve data for user management purposes.
      * Constructs a `UserManagementResponse` DTO for each user, including their role details.
      *
      * @return List of `UserManagementResponse` objects containing user management data.
      */
-    @Query("SELECT new com.star_track.star_track.starTrack.dto.UserManagementResponse(su.id,su.firstName,su.lastName,su.email,su.createdDate,su.modifiedDate,su.enabled,su.delete,(r.id) AS role_id,(r.name) AS role) FROM User su JOIN su.roles r WHERE su.email IS NOT NULL")
+    @Query("SELECT new com.star_track.star_track.starTrack.dto.UserManagementResponse(su.id,su.firstName,su.lastName,su.email,su.createdDate,su.modifiedDate,su.enabled,su.delete,(r.id) AS role_id,(r.name) AS role,su.provider) FROM User su JOIN su.roles r WHERE su.email IS NOT NULL")
     List<UserManagementResponse> userManagement();
 }

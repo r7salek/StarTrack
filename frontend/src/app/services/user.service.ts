@@ -39,7 +39,9 @@ export class UserService {
       `${this.apiServerUrl}/sybeUser/delete/${email}`
     );
   }
-  //  for checking user is activate
+  public deactivateUser(email: string): Observable<void> {
+    return this.http.put<void>(`${this.apiServerUrl}/sybeUser/deactivate/${encodeURIComponent(email)}`, '');
+  }
   public activateUser(email: string): Observable<UserData> {
     return this.http.put<UserData>(
       `${this.apiServerUrl}/sybeUser/activate/${email}`,
@@ -47,7 +49,7 @@ export class UserService {
     );
   }
     // Update user roles
-    public updateUserRole(email: string, role: string[]): Observable<UserData> {
+    public updateUserRole(email: string, role: string | string[]): Observable<UserData> {
       return this.http.put<UserData>(
         `${this.apiServerUrl}/sybeUser/roleUpdate/${email}/${role}`,
         ''
@@ -83,7 +85,7 @@ export class UserService {
     });
   }
   // Populating the form
-  populateForm(UserData: UserData[]) {
+  populateForm(UserData: UserData[] | UserData) {
     this.form.patchValue(UserData);
   }
 

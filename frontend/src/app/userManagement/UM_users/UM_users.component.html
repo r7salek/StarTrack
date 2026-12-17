@@ -42,13 +42,13 @@
 
           <ng-container matColumnDef="role">
             <th mat-mdc-header-cell *matHeaderCellDef mat-sort-header matTooltip="sorting by Role"> Role </th>
-            <td mat-mdc-cell *matCellDef="let row"> {{row.role}} </td>
+            <td mat-mdc-cell *matCellDef="let row"> {{ roleLabels[row.role] || row.role }} </td>
           </ng-container>
 
           <ng-container matColumnDef="update">
             <th mat-mdc-header-cell *matHeaderCellDef mat-sort-header> Update</th>
             <td mat-mdc-cell *matCellDef="let row">
-              <button mat-raised-button color="primary" type="button" (click)="onEdit(row)"
+              <button mat-raised-button color="primary" type="button" [disabled]="isSelf(row)" (click)="onEdit(row)"
                 [attr.aria-label]="'Edit roles for ' + row.email" matTooltip="Update User Role">
                 <mat-icon>launch</mat-icon>
               </button>
@@ -59,8 +59,8 @@
             <th mat-mdc-header-cell *matHeaderCellDef mat-sort-header> Deactivate </th>
             <td mat-mdc-cell *matCellDef="let row">
               <button mat-raised-button type="button" color="accent"
-                (click)="um_HelperService.delete(row?.email)" [attr.aria-label]="'Deactivate ' + row.email" matTooltip="Deactivate account">
-                <mat-icon>delete_outline</mat-icon>
+                [disabled]="isSelf(row)" (click)="um_HelperService.deactivate(row.email)" [attr.aria-label]="'Deactivate ' + row.email" matTooltip="Deactivate account">
+                <mat-icon>person_off</mat-icon>
               </button>
             </td>
           </ng-container>

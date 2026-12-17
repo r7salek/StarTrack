@@ -6,6 +6,7 @@ import com.star_track.star_track.starTrack.exception.RequestIdFilter;
 import tools.jackson.databind.ObjectMapper;
 import com.star_track.star_track.starTrack.registration.security.oauth2.*;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -69,6 +70,7 @@ public class WebSecurityConfig {
     private boolean oauthEnabled;
 
     @Bean
+    @ConditionalOnProperty(name="startrack.cambridge.enabled", havingValue="false", matchIfMissing=true)
     public SecurityFilterChain securityFilterChain(HttpSecurity http, ApiErrorWriter errorWriter) throws Exception {
         http.cors(cors -> cors.configurationSource(corsConfigurationSource))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -79,7 +81,7 @@ public class WebSecurityConfig {
                         .authenticationEntryPoint(new RestAuthenticationEntryPoint(errorWriter))
                         .accessDeniedHandler((request, response, error) -> errorWriter.write(request, response, 403)))
                 .authorizeHttpRequests(authorization -> {
-                    authorization.requestMatchers("/", "/error", "/api/all", "/api/auth/**").permitAll();
+                    authorization.requestMatchers("/", "/error", "/api/all", "/api/session", "/api/auth/**").permitAll();
                     if (oauthEnabled) {
                         authorization.requestMatchers("/oauth2/**").permitAll();
                     }
@@ -106,6 +108,7 @@ public class WebSecurityConfig {
         return new ApiErrorWriter(mapper);
     }
     @Bean
+    @ConditionalOnProperty(name="startrack.cambridge.enabled", havingValue="false", matchIfMissing=true)
     public TokenAuthenticationFilter tokenAuthenticationFilter() {
         return new TokenAuthenticationFilter();
     }

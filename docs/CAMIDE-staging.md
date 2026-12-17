@@ -33,7 +33,7 @@ Expect public content from the last check. The database initialiser, Flyway migr
 
 Only the web server binds to the host at 127.0.0.1 on port 8420. Keep it private. The production Angular bundle uses the same origin for /backend/. Database and Java ports stay inside Docker. The application uses a separate database login without schema ownership. No administrator is created. The proxy blocks sign-up. Local password authentication still exists in the application. Remote PID and OAuth are disabled.
 
-Before inviting colleagues, agree a dedicated HTTPS staging hostname with CAM:IDE. This build expects the site root. A path such as /StarTrack/ needs a routing review first. CAM:IDE will manage the University OIDC registration and restrict assignment to Reza’s approved list. Agree the redirect URI and transfer credentials through a secure channel. Implement and test OIDC, the HTTPS origin, reverse proxy and application roles before enabling access. Verify an authorised reviewer can sign in, an unlisted user is denied, and only designated reviewers can access import functions. Confirm the image vulnerability scan and backup policy before any real records are introduced.
+For University Login, follow the [Cambridge sign-in instructions](CAMBRIDGE-SSO.md) and use the additional Compose file. Keep the network and web server restrictions in place. Confirm image scanning and database backups before introducing real records.
 
 ## Maintenance
 

@@ -33,6 +33,9 @@ public class SetupDataLoader implements ApplicationListener<ContextRefreshedEven
     @Autowired
     private PasswordEncoder passwordEncoder;
 
+    @Value("${startrack.cambridge.enabled:false}")
+    private boolean cambridgeEnabled;
+
     @Value("${startrack.bootstrap.admin.enabled:false}")
     private boolean bootstrapAdminEnabled;
 
@@ -48,9 +51,13 @@ public class SetupDataLoader implements ApplicationListener<ContextRefreshedEven
         if (alreadySetup) {
             return;
         }
+        if (cambridgeEnabled && bootstrapAdminEnabled) {
+            throw new IllegalStateException("Disable local admin bootstrap before enabling Cambridge sign-in");
+        }
         // Create initial roles
         Role userRole = createRoleIfNotFound(Role.ROLE_USER);
         Role adminRole = createRoleIfNotFound(Role.ROLE_ADMIN);
+        createRoleIfNotFound(Role.ROLE_REVIEWER);
         Set<Role> set = new HashSet<Role>(){{
             add(userRole);
             add(adminRole);

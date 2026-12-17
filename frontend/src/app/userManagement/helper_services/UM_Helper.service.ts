@@ -30,27 +30,22 @@ export class UM_HelperService {
       'Reject account request'
     );
   }
-  //Delete the record from user management system
-  public delete(email: string) {
+  public deactivate(email: string) {
     this.notificationService.confirmation(
       //Confirmation box before delete the record
       'Deactivate this account? Access will be removed while historical attribution is retained.',
       () => {
-        this.userService.deleteUser(email).subscribe(
-          //Deleting the record
+        this.userService.deactivateUser(email).subscribe(
           () => {
-            this.notificationService.success('Account deactivated; history retained.');
+            this.notificationService.success('Account deactivated. Project history retained.');
             window.location.reload();
           },
           (error: HttpErrorResponse) => {
-            this.notificationService.error('Error occured');
+            this.notificationService.error('Unable to change account access. Please try again.');
           }
         );
       },
-      'Are you sure?',
-      () => {
-        this.notificationService.error('cancellation is confirmed');
-      }
+      'Deactivate account'
     );
   }
   // Updating the user role
@@ -62,7 +57,7 @@ export class UM_HelperService {
         window.location.reload();
       },
       (error: HttpErrorResponse) => {
-        this.notificationService.error('Error occured');
+        this.notificationService.error('Unable to change account access. Please try again.');
       }
     );
   }

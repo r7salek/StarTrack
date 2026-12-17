@@ -27,14 +27,14 @@ export class ToolbarComponent implements OnInit {
   isUser = false; // check if the user is normal user
   public totalItem: number = 0; // count items in the cart
   constructor(
-    private tokenStorageService: TokenStorageService, // Service is used for getting information related to user
+    public tokenStorageService: TokenStorageService, // Service is used for getting information related to user
     private dialog: MatDialog, // open fialog box
     private _router: Router,
     @Optional() private drafts?: DraftSafetyService
   ) {
     // Get login information of user if he is login and store values for further processing
     const user = this.tokenStorageService.getUser();
-    this.isLoggedIn = !!this.tokenStorageService.getToken() && !!user;
+    this.isLoggedIn = !!user;
     this.currentUser = this.isLoggedIn ? user : null;
     if (this.currentUser) {
       this.userName = this.currentUser.userName;
@@ -66,7 +66,12 @@ export class ToolbarComponent implements OnInit {
    async logout(): Promise<void> {
     if (this.drafts && !await this.drafts.confirmLeave()) return;
     this.drafts?.releaseForSignOut();
-    this.tokenStorageService.signOut();
+    try {
+      if (this.tokenStorageService.mode === 'cambridge') await this.tokenStorageService.logout();
+      else this.tokenStorageService.signOut();
+    } catch {
+      window.alert('Sign out failed. Please try again before leaving this browser.');
+    }
   }
   // Get current user email
   public getCurrentEmail() {

@@ -24,7 +24,7 @@ public class LocalUserDetailService implements UserDetailsService {
     @Transactional
     public LocalUser loadUserByUsername(final String email) throws UsernameNotFoundException {
         User user = userService.findUserByEmail(email);
-        if (user == null) {
+        if (user == null || "cambridge".equals(user.getProvider())) {
             throw new UsernameNotFoundException("User " + email + " was not found in the database");
         }
         return createLocalUser(user);

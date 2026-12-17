@@ -1,5 +1,6 @@
-import { NgModule } from '@angular/core';
-import { RouterModule, Routes } from '@angular/router';
+import { TokenStorageService } from './core/login/_services/token-storage.service';
+import { inject, NgModule } from '@angular/core';
+import { Router, RouterModule, Routes } from '@angular/router';
 
 import { HomeComponent } from './core/Home/Home.component';
 import { LoginComponent } from './core/login/login/login.component';
@@ -44,7 +45,8 @@ const routes: Routes = [
     canActivate: [AdminAuthGuard],
     canDeactivate: [UnsavedProjectGuard],
   },
-  { path: 'register', component: RegisterComponent },
+  { path: 'register', component: RegisterComponent,
+    canActivate: [() => inject(TokenStorageService).mode === 'local' || inject(Router).parseUrl('/login')] },
   { path: 'profile', component: ProfileComponent, canActivate: [LoginCheck] },
   {
     path: '**',

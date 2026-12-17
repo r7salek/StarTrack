@@ -33,6 +33,9 @@ public class Role implements Serializable {
     public static final String ROLE_USER = "ROLE_USER";
     public static final String ROLE_ADMIN = "ROLE_ADMIN";
 
+    public static final String ROLE_REVIEWER = "ROLE_REVIEWER";
+    public static final Set<String> ACCOUNT_ROLES = Set.of(ROLE_USER, ROLE_REVIEWER, ROLE_ADMIN);
+
     private static final long serialVersionUID = 1L;
 
     @Id // Marks this field as the primary key

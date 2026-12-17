@@ -66,10 +66,16 @@ public class UserResource {
      * @return The deleted user details with HTTP status 200 (OK).
      */
     @DeleteMapping("/delete/{email}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') and !#email.equals(principal.user.email)")
     public ResponseEntity<User> deleteUser(@PathVariable("email") String email) {
         User sybeUsers = userService.deleteUser(email);
         return new ResponseEntity<>(sybeUsers, HttpStatus.OK);
+    }
+
+    @PutMapping("/deactivate/{email}")
+    @PreAuthorize("hasRole('ADMIN') and !#email.equals(principal.user.email)")
+    public ResponseEntity<User> deactivateUser(@PathVariable("email") String email) {
+        return ResponseEntity.ok(userService.deactivateUser(email));
     }
 
     /**
@@ -93,7 +99,7 @@ public class UserResource {
      * @return The updated user details with HTTP status 200 (OK).
      */
     @PutMapping("/roleUpdate/{email}/{role}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') and !#email.equals(principal.user.email)")
     public ResponseEntity<Object> updateUser(@PathVariable(value = "email") String email, @PathVariable(value = "role") ArrayList<String> role) {
         User updateUser = userService.updateUserRole(email, role);
         return new ResponseEntity<>(updateUser, HttpStatus.OK);

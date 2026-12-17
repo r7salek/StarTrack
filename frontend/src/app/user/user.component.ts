@@ -26,7 +26,7 @@ export class UserComponent implements OnInit {
   currentUser: any; // variable for current user
   constructor(
     public service: UserService, // Service responsible for getting user data through API
-    private tokenStorageService: TokenStorageService, // Service responsible to get data from token
+    public tokenStorageService: TokenStorageService, // Service responsible to get data from token
     public notificationService: NotificationService, // notification service
     private dialog: MatDialog
   ) {

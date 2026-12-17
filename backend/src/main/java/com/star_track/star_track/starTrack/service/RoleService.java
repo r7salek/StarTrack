@@ -36,25 +36,13 @@ public class RoleService {
      *         - 422 (Unprocessable Entity) if the role has associated users or if it doesn't exist.
      */
     public ResponseEntity<Object> deleteRole(Long id) {
-        if (roleRepository.findById(id).isPresent()) {
-            // Check if the role is associated with any users
-            if (roleRepository.getOne(id).getUsers().size() == 0) {
-                roleRepository.deleteById(id);
-                if (roleRepository.findById(id).isPresent()) {
-                    // Check if the deletion failed
-                    throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY);
-                } else {
-                    // Deletion successful
-                    return ResponseEntity.ok().body("Successfully deleted specified record");
-                }
-            } else {
-                // Role has associated users
-                throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY);
-            }
-        } else {
-            // Role not found
+        Role role = roleRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY));
+        if (Role.ACCOUNT_ROLES.contains(role.getName()) || !role.getUsers().isEmpty()) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY);
         }
+        roleRepository.deleteById(id);
+        return ResponseEntity.ok().body("Successfully deleted specified record");
     }
 
     /**
@@ -74,6 +62,9 @@ public class RoleService {
         if (roleRepository.findById(id).isPresent()) {
             // Retrieve the existing role
             Role existingRole = roleRepository.findById(id).get();
+            if (Role.ACCOUNT_ROLES.contains(existingRole.getName()) || Role.ACCOUNT_ROLES.contains(role.getName())) {
+                throw new ApiRequestException("Built-in roles cannot be renamed or replaced");
+            }
             // Update the role name
             existingRole.setName(role.getName());
             // Save the updated role

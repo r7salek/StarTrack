@@ -118,9 +118,9 @@ class ProductionSecurityTests {
     @Test
     void administratorDeactivationPreservesEmptySafeSuccessResponse() throws Exception {
         when(details.loadUserById(7L)).thenReturn(principal(true, "ROLE_USER", "ROLE_ADMIN"));
-        mvc.perform(delete("/sybeUser/delete/user@startrack.test").header("Authorization", BEARER))
+        mvc.perform(delete("/sybeUser/delete/other@startrack.test").header("Authorization", BEARER))
                 .andExpect(status().isOk()).andExpect(content().string(""));
-        verify(users).deleteUser("user@startrack.test");
+        verify(users).deleteUser("other@startrack.test");
     }
 
     @Test

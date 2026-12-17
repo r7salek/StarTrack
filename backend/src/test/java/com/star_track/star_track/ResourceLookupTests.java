@@ -55,4 +55,18 @@ class ResourceLookupTests {
         verify(roles, never()).deleteById(anyLong());
         verify(roles, never()).save(any());
     }
+
+    @Test void reservedRolesCannotBeDeletedOrRepurposedEvenWhenUnassigned() {
+        RoleRepo roles = mock(RoleRepo.class);
+        RoleService service = new RoleService(roles);
+        Role reviewer = new Role(Role.ROLE_REVIEWER);
+        reviewer.setUsers(Set.of());
+        when(roles.findById(3L)).thenReturn(Optional.of(reviewer));
+        when(roles.findById(4L)).thenReturn(Optional.of(new Role("OTHER")));
+        assertEquals(422, assertThrows(ResponseStatusException.class, () -> service.deleteRole(3L)).getStatusCode().value());
+        assertThrows(ApiRequestException.class, () -> service.updateRole(3L, new Role("OTHER")));
+        assertThrows(ApiRequestException.class, () -> service.updateRole(4L, new Role(Role.ROLE_ADMIN)));
+        verify(roles, never()).deleteById(anyLong());
+        verify(roles, never()).save(any());
+    }
 }

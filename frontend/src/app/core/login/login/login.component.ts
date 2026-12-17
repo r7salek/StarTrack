@@ -28,7 +28,7 @@ export class LoginComponent implements OnInit {
 
   constructor(
     private authService: AuthService, // Auth service for authentication user
-    private tokenStorage: TokenStorageService, // Store user information locally
+    public tokenStorage: TokenStorageService, // Store user information locally
     private route: ActivatedRoute, // router the URL information
     private _router: Router,
     private userLoginService: UserLoginService, // User login service
@@ -42,10 +42,12 @@ export class LoginComponent implements OnInit {
 
     // from local storage check user is login otherwise user will be authenticate from system and user will be login
     const storedUser = this.tokenStorage.getUser();
-    this.isLoggedIn = !!this.tokenStorage.getToken() && !!storedUser;
+    this.isLoggedIn = !!storedUser;
     this.currentUser = [];
     if (this.isLoggedIn) {
       this.currentUser = storedUser;
+    } else if (this.tokenStorage.mode !== 'local') {
+      if (error) this.errorMessage = 'University sign-in was unsuccessful. Contact OTR if you need access.';
     } else if (token) {
       this.tokenStorage.saveToken(token);
       this.userLoginService.getCurrentUser().subscribe(
@@ -65,7 +67,7 @@ export class LoginComponent implements OnInit {
   }
   // Login submit logic which verify user from the Server
   onSubmit(): void {
-    if (this.isSubmitting) return;
+    if (this.isSubmitting || this.tokenStorage.mode !== 'local') return;
     this.isSubmitting = true;
     this.isLoginFailed = false;
     this.authService.login(this.form).subscribe(

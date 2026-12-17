@@ -79,4 +79,5 @@ public class UserManagementResponse {
      * Describes the user's role within the system (e.g., "Admin", "User").
      */
     private String role;
+    private String provider;
 }

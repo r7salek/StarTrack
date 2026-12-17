@@ -4,7 +4,8 @@ import {
   LocationStrategy,
 } from '@angular/common';
 import { HttpClientModule } from '@angular/common/http';
-import { CUSTOM_ELEMENTS_SCHEMA, NgModule } from '@angular/core';
+import { TokenStorageService } from './core/login/_services/token-storage.service';
+import { APP_INITIALIZER, CUSTOM_ELEMENTS_SCHEMA, NgModule } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { BrowserModule } from '@angular/platform-browser';
@@ -81,6 +82,8 @@ import { UserManagementComponent } from './userManagement/userManagement.compone
   ],
   exports: [HttpClientModule],
   providers: [
+    { provide: APP_INITIALIZER, multi: true, deps: [TokenStorageService],
+      useFactory: (session: TokenStorageService) => () => session.initialize() },
     UserService,
     authInterceptorProviders,
     AdminAuthGuard,

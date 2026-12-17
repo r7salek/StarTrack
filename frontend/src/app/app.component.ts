@@ -23,7 +23,7 @@ export class AppComponent implements OnInit {
 
   ngOnInit(): void {
     const user = this.tokenStorageService.getUser();
-    this.isLoggedIn = !!this.tokenStorageService.getToken() && !!user;
+    this.isLoggedIn = !!user;
 
     if (this.isLoggedIn) {
       this.roles = user.roles;

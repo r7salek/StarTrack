@@ -125,4 +125,15 @@ describe('LoginComponent', () => {
     expect(component.isLoggedIn).toBeTrue();
     expect(router.navigate).toHaveBeenCalledWith(['projects']);
   });
+
+  it('ignores local password and query tokens in Cambridge mode', () => {
+    storage.mode = 'cambridge';
+    queryParamMap.get.and.returnValue('untrusted');
+    component.ngOnInit();
+    component.onSubmit();
+    expect(component.errorMessage).toContain('University sign-in');
+    expect(userLoginService.getCurrentUser).not.toHaveBeenCalled();
+    expect(authService.login).not.toHaveBeenCalled();
+    expect(storage.getToken()).toBeNull();
+  });
 });
