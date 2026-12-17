@@ -14,6 +14,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserService;
 import org.springframework.security.oauth2.client.registration.*;
 import org.springframework.security.oauth2.client.web.*;
 import org.springframework.security.oauth2.core.*;
@@ -78,6 +79,8 @@ public class CambridgeSecurity {
                     .requestMatchers("/api/auth/**", "/sybeUser/passwordUpdate/**", "/oauth2/**").denyAll()
                     .anyRequest().authenticated())
             .oauth2Login(login -> login
+                    // Prevent auto-discovery of the legacy social registration service.
+                    .userInfoEndpoint(info -> info.oidcUserService(new OidcUserService()))
                     .loginPage("/oauth2/authorization/cambridge")
                     .authorizedClientRepository(new HttpSessionOAuth2AuthorizedClientRepository())
                     .authorizationEndpoint(endpoint -> endpoint.authorizationRequestResolver(resolver))
