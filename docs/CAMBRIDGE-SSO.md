@@ -82,6 +82,12 @@ Share only the matching line and approximate time with the maintainer. Keep serv
 
 | Stage or reason | What to check privately |
 | --- | --- |
+| CALLBACK / CALLBACK_PARAMS_MISSING, CALLBACK_STATE_MISSING or CALLBACK_RESULT_MISSING | Check that the web server forwards the full callback query to /backend/login/oauth2/code/cambridge without consuming it. Confirm the web server uses its own separate callback path. Do not log the query. |
+| CALLBACK / PROVIDER_REQUEST_INVALID or PROVIDER_CONFIG_INVALID | Check app registration, consent, tenant and exact redirect URI in Entra. |
+| CALLBACK / TOKEN_REQUEST_INVALID or TOKEN_RESPONSE_OTHER | The callback included a code. Check Entra events, the token endpoint and client configuration. |
+| CALLBACK / PROVIDER_INTERACTION_REQUIRED, PROVIDER_UNAVAILABLE or PROVIDER_OTHER | Check the app registration's sign-in events and any required user interaction or policy. |
+| CALLBACK / TLS_FAILURE, DNS_FAILURE, CONNECTION_FAILED or NETWORK_TIMEOUT | Check DNS, proxy, TLS trust and outbound HTTPS from the backend to Microsoft. Keep certificate checks enabled. |
+| CALLBACK / REGISTRATION_MISSING, AUTH_SERVICE_FAILURE or USERINFO_INVALID | Check the active Cambridge overlay and deployed backend revision. Report the category to the maintainer. |
 | CALLBACK / LOGIN_SESSION_MISSING or STATE_INVALID | Start a fresh login in one tab. Check callback routing, session cookie forwarding and backend restarts. |
 | CALLBACK / CLIENT_REJECTED or TOKEN_EXCHANGE_FAILED | Check the client ID, secret validity, registered callback and outbound connectivity. |
 | CALLBACK / TOKEN_INVALID, NONCE_INVALID or OIDC_FAILURE | Check tenant, issuer, token validation, clock and Entra sign-in events. |
@@ -95,4 +101,4 @@ Share only the matching line and approximate time with the maintainer. Keep serv
 | ACCOUNT or SESSION / ACCOUNT_DISABLED or ACCOUNT_DELETED | Check account status with the OTR administrator. |
 | DATABASE_FAILURE or INTERNAL_FAILURE | Check database availability, migration status and backend health privately. |
 
-The request ID belongs to StarTrack. It differs from Microsoft's correlation ID. A denial at the outer web server or Microsoft sign-in page may never reach the callback. No matching line does not establish a successful login.
+These categories are diagnostic hints. Callback parameters come from the browser and do not prove the source of an error. The request ID belongs to StarTrack. It differs from Microsoft's correlation ID. A denial at the outer web server or Microsoft sign-in page may never reach the callback. No matching line does not establish a successful login.

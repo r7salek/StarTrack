@@ -10,6 +10,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.OAuth2AuthorizationException;
 
 import static com.star_track.star_track.starTrack.registration.cambridge.CambridgeDiagnostics.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -52,7 +53,37 @@ class CambridgeDiagnosticsTests {
         assertEquals(Reason.PROVIDER_DENIED, callback("access_denied"));
     }
 
+    @Test void distinguishesInvalidRequestAtEachBoundary() {
+        var request = new MockHttpServletRequest();
+        var error = new OAuth2AuthenticationException(new OAuth2Error("invalid_request"));
+        assertEquals(Reason.CALLBACK_PARAMS_MISSING, classify(request, Stage.CALLBACK, error));
+        request.setParameter("code", "sample");
+        assertEquals(Reason.CALLBACK_STATE_MISSING, classify(request, Stage.CALLBACK, error));
+        request.setParameter("state", "sample");
+        assertEquals(Reason.TOKEN_REQUEST_INVALID, classify(request, Stage.CALLBACK, error));
+        request.setParameter("code", " ");
+        assertEquals(Reason.CALLBACK_RESULT_MISSING, classify(request, Stage.CALLBACK, error));
+        request.setParameter("error", "invalid_request");
+        assertEquals(Reason.PROVIDER_REQUEST_INVALID, classify(request, Stage.CALLBACK, error));
+    }
+
+    @Test void classifiesWrappedFailuresWithoutUsingMessages() {
+        assertEquals(Reason.TLS_FAILURE, wrapped(new javax.net.ssl.SSLHandshakeException("sample")));
+        assertEquals(Reason.DNS_FAILURE, wrapped(new java.net.UnknownHostException("sample")));
+        assertEquals(Reason.CONNECTION_FAILED, wrapped(new java.net.ConnectException("sample")));
+        assertEquals(Reason.NETWORK_TIMEOUT, wrapped(new java.net.http.HttpTimeoutException("sample")));
+        assertEquals(Reason.CLIENT_REJECTED, wrapped(new OAuth2AuthorizationException(new OAuth2Error("invalid_client"))));
+        assertEquals(Reason.AUTH_SERVICE_FAILURE, wrapped(new IllegalStateException("secret")));
+        assertEquals(Reason.PROVIDER_INTERACTION_REQUIRED, callback("consent_required"));
+        assertEquals(Reason.PROVIDER_CONFIG_INVALID, callback("invalid_scope"));
+        assertEquals(Reason.PROVIDER_UNAVAILABLE, callback("server_error"));
+    }
+
+    private Reason wrapped(Exception cause) {
+        return classify(new MockHttpServletRequest(), Stage.CALLBACK, new RuntimeException(cause));
+    }
+
     private Reason callback(String code) {
-        return classify(Stage.CALLBACK, new OAuth2AuthenticationException(new OAuth2Error(code)));
+        return classify(new MockHttpServletRequest(), Stage.CALLBACK, new OAuth2AuthenticationException(new OAuth2Error(code)));
     }
 }

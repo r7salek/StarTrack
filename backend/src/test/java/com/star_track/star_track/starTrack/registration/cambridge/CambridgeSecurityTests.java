@@ -5,6 +5,10 @@ import com.star_track.star_track.starTrack.model.User;
 import com.star_track.star_track.starTrack.registration.controller.SessionController;
 import com.star_track.star_track.starTrack.registration.dto.LocalUser;
 import com.star_track.star_track.starTrack.resource.ReviewerResource;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import org.slf4j.LoggerFactory;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -60,6 +64,32 @@ class CambridgeSecurityTests {
         mvc.perform(get("/login/oauth2/code/cambridge?code=bad&state=unknown"))
             .andExpect(redirectedUrl("/#/login?error=access"));
         verifyNoInteractions(accounts);
+    }
+
+    @Test void incompleteCallbackKeepsGenericRedirectAndRedactsInputs() throws Exception {
+        var logger = (Logger) LoggerFactory.getLogger(CambridgeDiagnostics.class);
+        var events = new ListAppender<ILoggingEvent>();
+        events.start();
+        logger.addAppender(events);
+        try {
+            String url = "/login/oauth2/code/cambridge";
+            for (var request : List.of(get(url), get(url).param("code", "sensitive-code"),
+                    get(url).param("state", "sensitive-state"))) {
+                mvc.perform(request).andExpect(redirectedUrl("/#/login?error=access"));
+            }
+            var reasons = List.of("CALLBACK_PARAMS_MISSING", "CALLBACK_STATE_MISSING", "CALLBACK_RESULT_MISSING");
+            assertEquals(reasons.size(), events.list.size());
+            for (int i = 0; i < reasons.size(); i++) {
+                var event = events.list.get(i);
+                assertTrue(event.getFormattedMessage().matches(
+                        "CambridgeSSO stage=CALLBACK reason=" + reasons.get(i) + " requestId=[a-f0-9-]{36}"));
+                assertNull(event.getThrowableProxy());
+            }
+            verifyNoInteractions(accounts);
+        } finally {
+            logger.detachAppender(events);
+            events.stop();
+        }
     }
 
     @Test void anonymousSessionHasNoIdentityAndLocalLoginCannotBeUsed() throws Exception {
