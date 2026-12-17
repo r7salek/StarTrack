@@ -2,6 +2,7 @@ package com.star_track.star_track.starTrack.registration.cambridge;
 
 import com.star_track.star_track.starTrack.model.Role;
 import com.star_track.star_track.starTrack.model.User;
+import com.star_track.star_track.starTrack.registration.cambridge.CambridgeDiagnostics.Reason;
 import com.star_track.star_track.starTrack.registration.dto.LocalUser;
 import com.star_track.star_track.starTrack.registration.service.LocalUserDetailService;
 import com.star_track.star_track.starTrack.repo.RoleRepo;
@@ -60,7 +61,8 @@ class CambridgeAccountsTests {
             assertThrows(IllegalArgumentException.class, () -> new CambridgeAccounts(users,roles,details,TENANT,bad));
         var claims = new HashMap<>(token(TENANT,PERSON).getClaims());
         claims.remove("oid");
-        assertThrows(IllegalArgumentException.class, () -> accounts.signIn(token(claims)));
+        assertEquals(CambridgeDiagnostics.Reason.IDENTITY_INVALID,
+                assertThrows(CambridgeDiagnostics.Denied.class, () -> accounts.signIn(token(claims))).reason);
         verifyNoInteractions(users);
     }
 
@@ -113,5 +115,47 @@ class CambridgeAccountsTests {
         user.setEnabled(false);
         assertThrows(AccessDeniedException.class, () -> accounts.current(identity));
         assertThrows(AccessDeniedException.class, () -> accounts.signIn(token(TENANT,PERSON)));
+    }
+
+    @Test void reportsGroupFailuresWithoutLookingUpTheUser() {
+        var claims = new HashMap<>(token(TENANT,PERSON).getClaims());
+        claims.remove("groups");
+        assertFailure(Reason.GROUP_MISSING, claims);
+        claims.put("groups", GROUP);
+        assertFailure(Reason.GROUP_MALFORMED, claims);
+        claims.put("groups", List.of(OTHER));
+        assertFailure(Reason.GROUP_NOT_MATCHED, claims);
+        claims.put("hasgroups", true);
+        assertFailure(Reason.GROUP_OVERAGE, claims);
+        claims.put("tid", OTHER);
+        assertFailure(Reason.TENANT_MISMATCH, claims);
+        verifyNoInteractions(users);
+    }
+
+    @Test void distinguishesUnavailableAndConflictingContacts() {
+        var claims = new HashMap<>(token(TENANT,PERSON).getClaims());
+        claims.remove("email");
+        assertFailure(Reason.CONTACT_MISSING, claims);
+        claims.put("preferred_username", "contact@startrack.test");
+        when(users.existsByEmailIgnoreCase("contact@startrack.test")).thenReturn(true);
+        assertFailure(Reason.EMAIL_CONFLICT, claims);
+        verify(users, never()).saveAndFlush(any());
+    }
+
+    @Test void distinguishesDisabledAndDeletedAccounts() {
+        User user = new User();
+        when(users.findByProviderAndProviderUserId("cambridge", TENANT + ":" + PERSON)).thenReturn(user);
+        var claims = token(TENANT, PERSON).getClaims();
+        assertFailure(Reason.ACCOUNT_DISABLED, claims);
+        user.setDelete(true);
+        assertFailure(Reason.ACCOUNT_DELETED, claims);
+        assertEquals(Reason.SESSION_EXPIRED, assertThrows(CambridgeDiagnostics.Denied.class,
+                () -> accounts.current(new CambridgeAccounts.Identity(42, "test", Instant.EPOCH))).reason);
+    }
+
+    private void assertFailure(Reason reason, Map<String,Object> claims) {
+        var failure = assertThrows(CambridgeDiagnostics.Denied.class, () -> accounts.signIn(token(claims)));
+        assertEquals(reason, failure.reason);
+        assertEquals("Cambridge access denied", failure.getMessage());
     }
 }

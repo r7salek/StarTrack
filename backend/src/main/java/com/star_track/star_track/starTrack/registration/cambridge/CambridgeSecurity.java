@@ -89,11 +89,13 @@ public class CambridgeSecurity {
                             res.sendRedirect("/#/projects");
                         } catch (RuntimeException e) {
                             clear(req);
+                            CambridgeDiagnostics.failure(req, CambridgeDiagnostics.Stage.ACCOUNT, e);
                             res.sendRedirect("/#/login?error=access");
                         }
                     })
                     .failureHandler((req, res, e) -> {
                         clear(req);
+                        CambridgeDiagnostics.failure(req, CambridgeDiagnostics.Stage.CALLBACK, e);
                         res.sendRedirect("/#/login?error=access");
                     }))
             .logout(logout -> logout.logoutUrl("/api/session/logout")
@@ -125,6 +127,7 @@ public class CambridgeSecurity {
                             UsernamePasswordAuthenticationToken.authenticated(user, null, user.getAuthorities()));
                 } catch (RuntimeException denied) {
                     clear(req);
+                    CambridgeDiagnostics.failure(req, CambridgeDiagnostics.Stage.SESSION, denied);
                 }
             }
             chain.doFilter(req, res);

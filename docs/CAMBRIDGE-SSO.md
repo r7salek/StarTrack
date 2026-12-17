@@ -68,3 +68,31 @@ The command refuses a mismatch, disabled or local account, or a second bootstrap
 - Maintain one backend instance for in-memory sessions. If rollback is necessary, keep the site closed and restore the previous matching revision and verified backup into a separate volume. Preserve existing data.
 
 Microsoft references include [group claims](https://learn.microsoft.com/en-us/entra/identity/hybrid/connect/how-to-connect-fed-group-claims) and [ID token claims](https://learn.microsoft.com/en-us/entra/identity-platform/id-token-claims-reference).
+
+## 6. Diagnose a failed sign-in
+
+Keep both access restrictions enabled. Ask the tester for the approximate UTC time of one fresh attempt. On the VM, use the Compose function in section 3. This shows only the application's fixed failure fields for the last ten minutes.
+
+```sh
+cambridge_stage logs --since 10m --no-color backend 2>&1 |
+  grep -Eo 'CambridgeSSO stage=[A-Z]+ reason=[A-Z_]+ requestId=[a-f0-9-]{36}$'
+```
+
+Share only the matching line and approximate time with the maintainer. Keep server logs private. Never send full logs, cookies, callback URLs with query strings, tokens, secrets or configuration dumps. Leave debug and HTTP tracing off.
+
+| Stage or reason | What to check privately |
+| --- | --- |
+| CALLBACK / LOGIN_SESSION_MISSING or STATE_INVALID | Start a fresh login in one tab. Check callback routing, session cookie forwarding and backend restarts. |
+| CALLBACK / CLIENT_REJECTED or TOKEN_EXCHANGE_FAILED | Check the client ID, secret validity, registered callback and outbound connectivity. |
+| CALLBACK / TOKEN_INVALID, NONCE_INVALID or OIDC_FAILURE | Check tenant, issuer, token validation, clock and Entra sign-in events. |
+| CALLBACK / PROVIDER_DENIED | Check the app assignment and Entra policy. |
+| ACCOUNT / GROUP_MISSING or GROUP_MALFORMED | Check that the ID token includes an array of group object IDs. |
+| ACCOUNT / GROUP_NOT_MATCHED | Check the configured group object ID and direct membership. |
+| ACCOUNT / GROUP_OVERAGE | Limit group claims to groups assigned to this application. |
+| ACCOUNT / TENANT_MISMATCH, IDENTITY_INVALID, CONTACT_MISSING or TOKEN_EXPIRED | Check the tenant, object ID, email or preferred username, and expiry. |
+| ACCOUNT / EMAIL_CONFLICT | An existing account already uses that address. Resolve identity ownership separately. Never link by email alone. |
+| SESSION / SESSION_EXPIRED or IDENTITY_MISMATCH | Sign in again. Confirm the account is still linked to the correct University identity. |
+| ACCOUNT or SESSION / ACCOUNT_DISABLED or ACCOUNT_DELETED | Check account status with the OTR administrator. |
+| DATABASE_FAILURE or INTERNAL_FAILURE | Check database availability, migration status and backend health privately. |
+
+The request ID belongs to StarTrack. It differs from Microsoft's correlation ID. A denial at the outer web server or Microsoft sign-in page may never reach the callback. No matching line does not establish a successful login.

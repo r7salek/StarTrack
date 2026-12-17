@@ -8,7 +8,8 @@ import com.star_track.star_track.starTrack.repo.RoleRepo;
 import com.star_track.star_track.starTrack.repo.UserRepo;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.security.access.AccessDeniedException;
+import com.star_track.star_track.starTrack.registration.cambridge.CambridgeDiagnostics.Denied;
+import static com.star_track.star_track.starTrack.registration.cambridge.CambridgeDiagnostics.Reason.*;
 import org.springframework.security.oauth2.core.oidc.OidcIdToken;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,20 +47,29 @@ public class CambridgeAccounts {
     public Identity signIn(OidcIdToken token) {
         // Spring validates the issuer, signature, audience and nonce before this step.
         var claims = token.getClaims();
-        if (!tenant.equalsIgnoreCase(token.getClaimAsString("tid"))
-                || !(claims.get("groups") instanceof List<?> groups)
-                || groups.stream().anyMatch(value -> !(value instanceof String))
-                || groups.stream().noneMatch(value -> groupId.equalsIgnoreCase((String) value))
-                || claims.containsKey("hasgroups")
-                || (claims.get("_claim_names") instanceof Map<?, ?> names && names.containsKey("groups"))
-                || token.getExpiresAt() == null || !token.getExpiresAt().isAfter(Instant.now()))
-            throw denied();
+        if (!tenant.equalsIgnoreCase(token.getClaimAsString("tid"))) throw new Denied(TENANT_MISMATCH);
+        if (claims.containsKey("hasgroups")
+                || (claims.get("_claim_names") instanceof Map<?, ?> names && names.containsKey("groups")))
+            throw new Denied(GROUP_OVERAGE);
+        if (!claims.containsKey("groups")) throw new Denied(GROUP_MISSING);
+        if (!(claims.get("groups") instanceof List<?> groups)
+                || groups.stream().anyMatch(value -> !(value instanceof String)))
+            throw new Denied(GROUP_MALFORMED);
+        if (groups.stream().noneMatch(value -> groupId.equalsIgnoreCase((String) value)))
+            throw new Denied(GROUP_NOT_MATCHED);
+        if (token.getExpiresAt() == null || !token.getExpiresAt().isAfter(Instant.now()))
+            throw new Denied(TOKEN_EXPIRED);
         // Never match accounts by display name, email or Entra role claims.
-        String key = tenant + ":" + uuid(token.getClaimAsString("oid"));
+        String key;
+        try {
+            key = tenant + ":" + uuid(token.getClaimAsString("oid"));
+        } catch (IllegalArgumentException invalid) {
+            throw new Denied(IDENTITY_INVALID);
+        }
         User user = users.findByProviderAndProviderUserId("cambridge", key);
         if (user == null) {
             String email = contactEmail(token);
-            if (users.existsByEmailIgnoreCase(email)) throw denied();
+            if (users.existsByEmailIgnoreCase(email)) throw new Denied(EMAIL_CONFLICT);
             user = new User();
             user.setProvider("cambridge");
             user.setProviderUserId(key);
@@ -75,16 +85,18 @@ public class CambridgeAccounts {
             user.setRoles(assigned);
             user = users.saveAndFlush(user);
         }
-        if (!user.isEnabled() || user.isDelete()) throw denied();
+        requireActive(user);
         return new Identity(user.getId(), key, token.getExpiresAt());
     }
 
     LocalUser current(Identity identity) {
-        if (!identity.expires().isAfter(Instant.now()) || !identity.key().startsWith(tenant + ":")) throw denied();
+        if (!identity.expires().isAfter(Instant.now())) throw new Denied(SESSION_EXPIRED);
+        if (!identity.key().startsWith(tenant + ":")) throw new Denied(IDENTITY_MISMATCH);
         LocalUser local = details.loadUserById(identity.id());
         User user = local.getUser();
-        if (!"cambridge".equals(user.getProvider()) || !identity.key().equals(user.getProviderUserId())
-                || !user.isEnabled() || user.isDelete()) throw denied();
+        if (!"cambridge".equals(user.getProvider()) || !identity.key().equals(user.getProviderUserId()))
+            throw new Denied(IDENTITY_MISMATCH);
+        requireActive(user);
         return local;
     }
 
@@ -95,7 +107,7 @@ public class CambridgeAccounts {
                 if (email.length() <= 255 && email.matches("[a-z0-9._+-]+@[a-z0-9.-]+[.][a-z]{2,}")) return email;
             }
         }
-        throw denied();
+        throw new Denied(CONTACT_MISSING);
     }
 
     private static String name(OidcIdToken token, String claim, String fallback) {
@@ -103,7 +115,8 @@ public class CambridgeAccounts {
         return value == null || value.isBlank() || value.length() > 255 ? fallback : value;
     }
 
-    private static AccessDeniedException denied() {
-        return new AccessDeniedException("Cambridge access denied");
+    private static void requireActive(User user) {
+        if (user.isDelete()) throw new Denied(ACCOUNT_DELETED);
+        if (!user.isEnabled()) throw new Denied(ACCOUNT_DISABLED);
     }
 }
