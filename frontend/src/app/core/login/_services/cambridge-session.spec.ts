@@ -13,7 +13,7 @@ describe('Cambridge session', () => {
   let session: TokenStorageService;
   let client: HttpClient;
   const endpoint = environment.apiBaseUrl + '/api/session';
-  const router = { navigate: () => Promise.resolve(false) } as unknown as Router;
+  const router = { url: '/home', navigate: () => Promise.resolve(false) } as unknown as Router;
   const reviewer = { id: '5', roles: ['ROLE_USER', 'ROLE_REVIEWER'] };
 
   beforeEach(() => {
@@ -50,16 +50,29 @@ describe('Cambridge session', () => {
     expect(new AdminAuthGuard(router, session).canActivate()).toBeFalse();
   });
 
-  it('supports a Cambridge administrator and revokes access on logout', async () => {
+  it('refreshes the toolbar after a Cambridge administrator signs out on Home', async () => {
     await start({ id: '7', roles: ['ROLE_USER', 'ROLE_ADMIN'] });
     expect(new AdminAuthGuard(router, session).canActivate()).toBeTrue();
+    const reload = spyOn<any>(session, 'reloadPage');
     const done = session.logout();
     const req = http.expectOne(endpoint + '/logout');
     expect(req.request.method).toBe('POST');
     expect(req.request.headers.get('X-CSRF-TOKEN')).toBe('synthetic');
-    req.flush(null);
+    expect(reload).not.toHaveBeenCalled();
+    req.flush(null, { status: 204, statusText: 'No Content' });
     await done;
+    expect(reload).toHaveBeenCalledTimes(1);
     expect(session.getUser()).toBeNull();
+  });
+
+  it('keeps the Home session visible if Cambridge sign-out fails', async () => {
+    await start(reviewer);
+    const reload = spyOn<any>(session, 'reloadPage');
+    const done = session.logout();
+    http.expectOne(endpoint + '/logout').flush(null, { status: 503, statusText: 'Unavailable' });
+    await expectAsync(done).toBeRejected();
+    expect(session.getUser()).toEqual(reviewer);
+    expect(reload).not.toHaveBeenCalled();
   });
 
   it('keeps local sessions when the server explicitly selects local mode', async () => {

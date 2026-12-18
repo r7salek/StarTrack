@@ -71,6 +71,11 @@ export class TokenStorageService {
     this.clearLocal();
     this.identity = null;
     this.csrfToken = '';
+    // Angular skips same-URL navigation, leaving the old toolbar on Home.
+    if (this._router.url === '/home') {
+      this.reloadPage();
+      return;
+    }
     this._router.navigate(['home']).then(navigated => {
       if (navigated) this.reloadPage();
     });
